@@ -33,6 +33,13 @@ const stationNames: Record<string, string> = {
   morse: "大清電報解密",
 };
 
+const stationTaskOrder: Record<string, string[]> = {
+  rov: ["rov"],
+  image: ["image", "heritage"],
+  artifact: ["tools", "artifact"],
+  morse: ["morse"],
+};
+
 const shipCards = [
   ["博卡喇汽輪", "1892年｜澎湖姑婆嶼｜颱風觸礁", "絲綢、茶葉、硬幣、乘客生活用品"],
   ["山藤丸號", "二戰時期｜澎湖海域｜運輸途中觸礁", "船體零件、餐具、軍用品"],
@@ -313,6 +320,36 @@ export default function Home() {
       : "";
   const rovAllowed = currentStation === "rov";
 
+  const nextStep = useMemo(() => {
+    if (!currentTask || !selectedGroup || !selectedRound || !currentStation) return null;
+    const tasksInStation = stationTaskOrder[currentStation] ?? [];
+    const position = tasksInStation.indexOf(currentTask.id);
+
+    if (position === -1) {
+      const target = tasksInStation[0];
+      return target
+        ? { target, round: selectedRound, label: `前往本輪指定關卡：${stationNames[currentStation]}` }
+        : null;
+    }
+
+    if (position < tasksInStation.length - 1) {
+      const target = tasksInStation[position + 1];
+      const targetName = tasks.find((task) => task.id === target)?.label ?? "下一關";
+      return { target, round: selectedRound, label: `前往下一關：${targetName}` };
+    }
+
+    if (selectedRound < 4) {
+      const nextRound = selectedRound + 1;
+      const nextStation = rotationStations[selectedGroup]?.[nextRound - 1];
+      const target = stationTaskOrder[nextStation]?.[0];
+      return target
+        ? { target, round: nextRound, label: `前往第${nextRound}輪：${stationNames[nextStation]}` }
+        : null;
+    }
+
+    return { target: "final", round: 4, label: "四輪完成，前往最終檔案" };
+  }, [currentTask, currentStation, selectedGroup, selectedRound]);
+
   const validation = useMemo<Record<string, { ok: boolean; hint: string }>>(
     () => ({
       image: {
@@ -371,7 +408,13 @@ export default function Home() {
       return;
     }
     setCompleted((current) => (current.includes(currentTask.id) ? current : [...current, currentTask.id]));
-    setMessage(`任務完成！你們取得「${currentTask.fragment}」檔案碎片。`);
+    setMessage(`任務完成！你們取得「${currentTask.fragment}」檔案碎片，請按下方按鈕前往下一關。`);
+  };
+
+  const goToNextStep = () => {
+    if (!nextStep) return;
+    if (nextStep.round !== selectedRound) update("currentRound", String(nextStep.round));
+    navigate(nextStep.target);
   };
 
   const downloadPage = (taskId: string) => {
@@ -756,6 +799,21 @@ export default function Home() {
                   {currentTask.id === "image" ? "上傳影像偵察成果至 Padlet ↗" : "前往 Padlet ↗"}
                 </a>
               </div>
+              {completed.includes(currentTask.id) ? (
+                <div className="next-mission-panel">
+                  <div>
+                    <span>ROUTE UNLOCKED</span>
+                    <strong>碎片已取得，下一條航線已開放</strong>
+                  </div>
+                  {nextStep ? (
+                    <button className="next-mission" type="button" onClick={goToNextStep}>
+                      {nextStep.label}<b>→</b>
+                    </button>
+                  ) : (
+                    <p>請先選擇小組色別與目前輪次，系統才能指引下一關。</p>
+                  )}
+                </div>
+              ) : null}
             </div>
           )}
 

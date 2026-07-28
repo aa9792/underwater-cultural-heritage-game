@@ -378,6 +378,39 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .secondary:hover { background: #e8f5f1; }
 .padlet-link { color: #49666c; margin-left: auto; }
 .padlet-link:hover { color: var(--teal); text-decoration: underline; }
+.next-mission-panel {
+  margin-top: 18px;
+  padding: 17px;
+  border: 1px solid #b9d37b;
+  border-radius: 14px;
+  background: linear-gradient(105deg, #e8f3ca, #f5f9e9);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  animation: routeReveal .45s ease-out both;
+}
+@keyframes routeReveal { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
+.next-mission-panel div span, .next-mission-panel div strong { display: block; }
+.next-mission-panel div span { color: #69843d; font: 800 10px "Courier New", monospace; letter-spacing: .15em; margin-bottom: 4px; }
+.next-mission-panel div strong { color: #315a42; font-size: 14px; }
+.next-mission-panel p { margin: 0; color: #657752; font-size: 13px; }
+.next-mission {
+  min-height: 50px;
+  padding: 10px 13px 10px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: #315a42;
+  color: white;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.next-mission:hover { background: #173f35; transform: translateX(2px); }
+.next-mission b { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--lime); color: #315a42; font-size: 18px; }
 
 .final-hero { padding: 62px clamp(25px, 6vw, 74px); background: radial-gradient(circle at 80% 20%, #12687a 0, var(--deep) 50%); color: white; text-align: center; }
 .final-hero .eyebrow { color: var(--lime); }
@@ -448,6 +481,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .evidence-select { grid-template-columns: 1fr 1fr; }
   .task-actions { display: grid; grid-template-columns: 1fr; }
   .padlet-link { margin-left: 0; }
+  .next-mission-panel { align-items: stretch; flex-direction: column; }
+  .next-mission { justify-content: space-between; white-space: normal; text-align: left; }
   .download-list { grid-template-columns: 1fr 1fr; }
   .final-fragments span { width: 91px; }
 }
