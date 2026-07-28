@@ -948,6 +948,14 @@ export default function Home() {
 
           {active === "morse" && (
             <TaskLayout number={missionNumber("morse", "05")} title="大清電報局解密" subtitle="破損電報中藏著沉船的最後情報">
+              <figure className="morse-reference">
+                <figcaption>
+                  <span>DECODER REFERENCE</span>
+                  <strong>A–Z 摩斯密碼參考表</strong>
+                  <p>圓點代表短訊號「·」，長線代表長訊號「—」。請逐字對照下方截獲電報。</p>
+                </figcaption>
+                <img src="/morse-code-reference.png" alt="英文字母A到Z的摩斯密碼點線對照表" />
+              </figure>
               <div className="morse-tape">
                 <span>INTERCEPTED MESSAGE</span>
                 <b>... --- ...</b>
