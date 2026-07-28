@@ -40,6 +40,9 @@ const shipCards = [
   ["廣丙艦", "清末1895年｜澎湖海域｜暴風雨撞上暗礁", "銅製品、砲彈、日式青花瓷片、白釉瓷盤"],
 ];
 
+const imageEvidenceAnswers = ["木造沉船船體", "水下ROV", "兩名調查潛水員", "陶瓷碗盤", "玻璃瓶", "成堆硬幣"];
+const normalizeEvidence = (items: string[]) => [...items].sort((a, b) => a.localeCompare(b, "zh-Hant")).join("|");
+
 function Field({
   label,
   value,
@@ -95,6 +98,41 @@ function Choice({
   );
 }
 
+function EvidenceSelect({
+  value,
+  options,
+  onChange,
+}: {
+  value: string;
+  options: string[];
+  onChange: (value: string) => void;
+}) {
+  const selected = value ? value.split("|") : [];
+  const toggle = (option: string) => {
+    const next = selected.includes(option)
+      ? selected.filter((item) => item !== option)
+      : [...selected, option];
+    onChange(normalizeEvidence(next));
+  };
+  return (
+    <div className="evidence-select">
+      {options.map((option, index) => (
+        <button
+          type="button"
+          key={option}
+          className={selected.includes(option) ? "selected" : ""}
+          onClick={() => toggle(option)}
+          aria-pressed={selected.includes(option)}
+        >
+          <span>{String(index + 1).padStart(2, "0")}</span>
+          <b>{option}</b>
+          <i>{selected.includes(option) ? "已鎖定" : "待判讀"}</i>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function Home() {
   const [active, setActive] = useState("briefing");
   const [answers, setAnswers] = useState<Answers>({});
@@ -103,6 +141,8 @@ export default function Home() {
   const [loaded, setLoaded] = useState(false);
   const [musicOn, setMusicOn] = useState(true);
   const [audioReady, setAudioReady] = useState(false);
+  const [imageHints, setImageHints] = useState(0);
+  const [imageZoom, setImageZoom] = useState(false);
   const audioRef = useRef<{
     context: AudioContext;
     master: GainNode;
@@ -220,14 +260,14 @@ export default function Home() {
   };
 
   useEffect(() => {
-    const saved = localStorage.getItem("deep-sea-learning-state-v2");
+    const saved = localStorage.getItem("deep-sea-learning-state-v3");
     if (saved) {
       try {
         const data = JSON.parse(saved);
         setAnswers(data.answers ?? {});
         setCompleted(data.completed ?? []);
       } catch {
-        localStorage.removeItem("deep-sea-learning-state-v2");
+        localStorage.removeItem("deep-sea-learning-state-v3");
       }
     }
     const hash = window.location.hash.replace("#", "");
@@ -237,7 +277,7 @@ export default function Home() {
 
   useEffect(() => {
     if (!loaded) return;
-    localStorage.setItem("deep-sea-learning-state-v2", JSON.stringify({ answers, completed }));
+    localStorage.setItem("deep-sea-learning-state-v3", JSON.stringify({ answers, completed }));
   }, [answers, completed, loaded]);
 
   useEffect(() => {
@@ -277,10 +317,11 @@ export default function Home() {
     () => ({
       image: {
         ok:
-          (answers.imageObservation?.trim().length ?? 0) >= 6 &&
-          (answers.imageInference?.trim().length ?? 0) >= 6 &&
-          answers.imageEvidence === "遺物的位置與相對關係",
-        hint: "請完成觀察、推測，並找出影像能直接提供的證據。",
+          answers.imageObjects === normalizeEvidence(imageEvidenceAnswers) &&
+          answers.imageDivers === "2位" &&
+          answers.imageLocation === "船體前方的測量方格內" &&
+          answers.imageInference === "船上曾載有貨物與生活用品",
+        hint: "至少有一項影像證據判讀不正確。請放大照片，或解鎖下一層提示再試一次。",
       },
       heritage: {
         ok:
@@ -566,12 +607,60 @@ export default function Home() {
           )}
 
           {active === "image" && (
-            <TaskLayout number="01" title="水下影像偵察" subtitle="先分辨「看見的證據」與「推測的故事」" image="/underwater-heritage.png">
-              <div className="prompt-box"><b>觀察提示</b>船體、遺物及它們在海床上的位置，都可能是重要證據。</div>
-              <Field label="你直接觀察到哪些物件？" value={answers.imageObservation ?? ""} onChange={(v) => update("imageObservation", v)} multiline placeholder="只寫影像中確實看得到的內容" />
-              <Field label="根據影像，你推測這艘船可能從事什麼活動？" value={answers.imageInference ?? ""} onChange={(v) => update("imageInference", v)} multiline placeholder="寫下推測，並說明理由" />
-              <Question title="哪一項是影像可以直接提供的證據？">
-                <Choice value={answers.imageEvidence ?? ""} answer="遺物的位置與相對關係" options={["船員當時的心情", "遺物的位置與相對關係", "船長的姓名"]} onChange={(v) => update("imageEvidence", v)} />
+            <TaskLayout number="01" title="水下影像偵察" subtitle="破解影像代號 A-01，找出藏在遺址裡的六項證據">
+              <div className="decoder-intro">
+                <div><span>CLASSIFIED</span><b>影像檔案 A-01</b></div>
+                <p>調查船只傳回一張水下影像。請放大觀察、排除干擾選項，完成四道證據鎖。</p>
+              </div>
+              <div className={`evidence-viewer ${imageZoom ? "zoomed" : ""}`}>
+                <div className="scan-line" />
+                <img src="/underwater-heritage.png" alt="ROV與兩名潛水員記錄沉船、陶瓷、玻璃瓶與硬幣" />
+                <div className="viewer-label">CAM A-01　REC ●</div>
+              </div>
+              <div className="viewer-tools">
+                <button type="button" onClick={() => setImageZoom((current) => !current)}>{imageZoom ? "縮小完整影像" : "⌕ 放大搜尋細節"}</button>
+                <span>放大後可左右、上下拖動查看</span>
+              </div>
+
+              <section className="hint-console">
+                <div>
+                  <p className="eyebrow">解密提示台</p>
+                  <h3>需要線索時，逐層解鎖</h3>
+                </div>
+                <div className="hint-buttons">
+                  {[1, 2, 3].map((level) => (
+                    <button key={level} type="button" className={imageHints >= level ? "unlocked" : ""} onClick={() => setImageHints((current) => Math.max(current, level))}>
+                      {imageHints >= level ? `提示 ${level} 已解鎖` : `解鎖提示 ${level}`}
+                    </button>
+                  ))}
+                </div>
+                <div className="hint-messages">
+                  {imageHints === 0 ? <p>提示尚未開啟。先靠小組觀察挑戰看看！</p> : null}
+                  {imageHints >= 1 ? <p><b>提示01｜搜索範圍：</b>先找會移動或正在工作的人員與機器，再找固定在海床上的船體。</p> : null}
+                  {imageHints >= 2 ? <p><b>提示02｜遺物群：</b>把目光移到畫面下半部的測量方格，留意容器與圓形金屬物。</p> : null}
+                  {imageHints >= 3 ? <p><b>提示03｜排除法：</b>圖中沒有寶箱、皇冠或金條；考古證據通常比想像中的「寶藏」更日常。</p> : null}
+                </div>
+              </section>
+
+              <div className="evidence-lock">
+                <span>證據鎖 01</span>
+                <h3>從九個選項中，選出影像裡確實存在的六項證據</h3>
+                <p>多選或少選都無法通過檢核。</p>
+              </div>
+              <EvidenceSelect
+                value={answers.imageObjects ?? ""}
+                options={[...imageEvidenceAnswers, "裝滿黃金的寶箱", "王室皇冠", "現代汽車"]}
+                onChange={(v) => update("imageObjects", v)}
+              />
+
+              <Question title="證據鎖 02｜影像中有幾位正在記錄遺址的潛水員？">
+                <Choice value={answers.imageDivers ?? ""} answer="2位" options={["1位", "2位", "3位", "4位"]} onChange={(v) => update("imageDivers", v)} />
+              </Question>
+              <Question title="證據鎖 03｜陶瓷、玻璃瓶與硬幣主要集中在哪裡？">
+                <Choice value={answers.imageLocation ?? ""} answer="船體前方的測量方格內" options={["ROV上方的海面", "船體前方的測量方格內", "沉船後方的遠處珊瑚", "潛水員的裝備袋裡"]} onChange={(v) => update("imageLocation", v)} />
+              </Question>
+              <Question title="證據鎖 04｜哪一項推論最能由影像中的證據支持？">
+                <Choice value={answers.imageInference ?? ""} answer="船上曾載有貨物與生活用品" options={["船上曾載有貨物與生活用品", "船長一定是一位國王", "沉船裡藏有魔法寶物", "船員當時都在慶祝"]} onChange={(v) => update("imageInference", v)} />
               </Question>
             </TaskLayout>
           )}
