@@ -73,6 +73,9 @@ const rovShipByDraw: Record<string, string> = {
   "5": "蘇布倫號",
   "6": "將軍一號",
 };
+const normalizeDrawNumber = (value = "") =>
+  value.trim().replace(/[１２３４５６]/g, (digit) => String("１２３４５６".indexOf(digit) + 1));
+const normalizeShipName = (value = "") => value.replace(/[\s　·．。]/g, "").trim();
 
 function Field({
   label,
@@ -371,6 +374,12 @@ export default function Home() {
       ? rotationStations[selectedGroup]?.[selectedRound - 1]
       : "";
   const rovAllowed = currentStation === "rov";
+  const rovDrawNumber = normalizeDrawNumber(answers.rovDrawNumber);
+  const rovExpectedShip = rovShipByDraw[rovDrawNumber] ?? "";
+  const rovPairAnswered = Boolean(rovDrawNumber && answers.rovShipName?.trim());
+  const rovPairCorrect =
+    Boolean(rovExpectedShip) &&
+    normalizeShipName(rovExpectedShip) === normalizeShipName(answers.rovShipName);
 
   const nextStep = useMemo(() => {
     if (!currentTask || !selectedGroup || !selectedRound || !currentStation) return null;
@@ -431,8 +440,7 @@ export default function Home() {
       },
       rov: {
         ok:
-          Boolean(answers.rovDrawNumber?.trim()) &&
-          rovShipByDraw[answers.rovDrawNumber?.trim()] === answers.rovShipName?.trim() &&
+          rovPairCorrect &&
           answers.rovSafety === "保持距離、拍攝記錄、不碰撞遺物",
         hint: "請確認抽籤號碼為1到6、沉船名稱與該號碼相符，並選擇不擾動遺址的操作方式。",
       },
@@ -458,6 +466,24 @@ export default function Home() {
     if (currentTask.id === "rov" && !rovAllowed) {
       setMessage("本輪不是你們小組的ROV時段，請依輪轉表前往指定任務。");
       return;
+    }
+    if (currentTask.id === "rov") {
+      if (!rovExpectedShip) {
+        setMessage("還差一點：抽籤號碼必須是1到6。");
+        return;
+      }
+      if (!answers.rovShipName?.trim()) {
+        setMessage("還差一點：請填寫完整的沉船名稱。");
+        return;
+      }
+      if (!rovPairCorrect) {
+        setMessage(`還差一點：第${rovDrawNumber}號與填寫的沉船名稱不相符，請再觀察探索圖上的遺物線索。`);
+        return;
+      }
+      if (answers.rovSafety !== "保持距離、拍攝記錄、不碰撞遺物") {
+        setMessage("號碼與沉船名稱正確！還要完成下方的ROV安全操作題才可過關。");
+        return;
+      }
     }
     const result = validation[currentTask.id];
     if (!result.ok) {
@@ -875,9 +901,16 @@ export default function Home() {
                 <p>由小組抽出一張號碼籤，填入號碼；再操作ROV尋找線索，自行判斷對應的沉船名稱。兩者完全相符才能過關。</p>
               </div>
               <div className="two-columns">
-                <Field label="抽到的號碼" value={answers.rovDrawNumber ?? ""} onChange={(v) => update("rovDrawNumber", v.replace(/[^1-6]/g, "").slice(0, 1))} placeholder="請填1～6" />
+                <Field label="抽到的號碼" value={answers.rovDrawNumber ?? ""} onChange={(v) => update("rovDrawNumber", normalizeDrawNumber(v).replace(/[^1-6]/g, "").slice(0, 1))} placeholder="請填1～6" />
                 <Field label="判斷出的沉船名稱" value={answers.rovShipName ?? ""} onChange={(v) => update("rovShipName", v)} placeholder="請填完整沉船名稱" />
               </div>
+              {rovPairAnswered ? (
+                <div className={`ship-match-status ${rovPairCorrect ? "correct" : "wrong"}`} role="status">
+                  {rovPairCorrect
+                    ? `配對正確：第${rovDrawNumber}號與沉船名稱吻合。`
+                    : `配對不符：請重新觀察第${rovDrawNumber}號的遺物線索。`}
+                </div>
+              ) : null}
               <Question title="靠近遺址時，正確的操作方式是？">
                 <Choice value={answers.rovSafety ?? ""} answer="保持距離、拍攝記錄、不碰撞遺物" options={["快速撞開泥沙找線索", "保持距離、拍攝記錄、不碰撞遺物", "用纜線勾起文物"]} onChange={(v) => update("rovSafety", v)} />
               </Question>
