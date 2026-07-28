@@ -19,6 +19,20 @@ const tabs = [
   { id: "final", label: "最終檔案", short: "結案" },
 ];
 
+const rotationStations: Record<string, string[]> = {
+  藍組: ["rov", "artifact", "morse", "image"],
+  黃組: ["image", "rov", "artifact", "morse"],
+  紅組: ["morse", "image", "rov", "artifact"],
+  綠組: ["artifact", "morse", "image", "rov"],
+};
+
+const stationNames: Record<string, string> = {
+  rov: "ROV海底定位",
+  image: "影像偵察＋文化資產",
+  artifact: "考古工具＋文物鑑識",
+  morse: "大清電報解密",
+};
+
 const shipCards = [
   ["博卡喇汽輪", "1892年｜澎湖姑婆嶼｜颱風觸礁", "絲綢、茶葉、硬幣、乘客生活用品"],
   ["山藤丸號", "二戰時期｜澎湖海域｜運輸途中觸礁", "船體零件、餐具、軍用品"],
@@ -89,14 +103,14 @@ export default function Home() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem("deep-sea-learning-state");
+    const saved = localStorage.getItem("deep-sea-learning-state-v2");
     if (saved) {
       try {
         const data = JSON.parse(saved);
         setAnswers(data.answers ?? {});
         setCompleted(data.completed ?? []);
       } catch {
-        localStorage.removeItem("deep-sea-learning-state");
+        localStorage.removeItem("deep-sea-learning-state-v2");
       }
     }
     const hash = window.location.hash.replace("#", "");
@@ -106,7 +120,7 @@ export default function Home() {
 
   useEffect(() => {
     if (!loaded) return;
-    localStorage.setItem("deep-sea-learning-state", JSON.stringify({ answers, completed }));
+    localStorage.setItem("deep-sea-learning-state-v2", JSON.stringify({ answers, completed }));
   }, [answers, completed, loaded]);
 
   const update = (key: string, value: string) => {
@@ -123,6 +137,13 @@ export default function Home() {
 
   const currentTask = tasks.find((task) => task.id === active);
   const progress = Math.round((completed.length / tasks.length) * 100);
+  const selectedGroup = answers.teamGroup ?? "";
+  const selectedRound = Number(answers.currentRound ?? "0");
+  const currentStation =
+    selectedGroup && selectedRound
+      ? rotationStations[selectedGroup]?.[selectedRound - 1]
+      : "";
+  const rovAllowed = currentStation === "rov";
 
   const validation = useMemo<Record<string, { ok: boolean; hint: string }>>(
     () => ({
@@ -171,6 +192,10 @@ export default function Home() {
 
   const finishTask = () => {
     if (!currentTask) return;
+    if (currentTask.id === "rov" && !rovAllowed) {
+      setMessage("本輪不是你們小組的ROV時段，請依輪轉表前往指定任務。");
+      return;
+    }
     const result = validation[currentTask.id];
     if (!result.ok) {
       setMessage(`還差一點：${result.hint}`);
@@ -299,8 +324,34 @@ export default function Home() {
       <section className="page-shell">
         <aside className="mission-rail">
           <p className="eyebrow">調查隊資料</p>
+          <label className="field">
+            <span>小組色別</span>
+            <select value={answers.teamGroup ?? ""} onChange={(e) => update("teamGroup", e.target.value)}>
+              <option value="">請選擇組別</option>
+              <option value="藍組">藍組</option>
+              <option value="黃組">黃組</option>
+              <option value="紅組">紅組</option>
+              <option value="綠組">綠組</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>目前輪次</span>
+            <select value={answers.currentRound ?? ""} onChange={(e) => update("currentRound", e.target.value)}>
+              <option value="">由老師宣布後選擇</option>
+              <option value="1">第1輪</option>
+              <option value="2">第2輪</option>
+              <option value="3">第3輪</option>
+              <option value="4">第4輪</option>
+            </select>
+          </label>
           <Field label="小組名稱" value={answers.teamName ?? ""} onChange={(v) => update("teamName", v)} placeholder="例如：藍鯨隊" />
           <Field label="三位成員" value={answers.members ?? ""} onChange={(v) => update("members", v)} placeholder="以頓號分隔姓名" />
+          <div className={`rotation-now ${rovAllowed ? "rov-turn" : ""}`}>
+            <small>本輪指定任務</small>
+            <strong>{currentStation ? stationNames[currentStation] : "請先選組別與輪次"}</strong>
+            {currentStation && currentStation !== "rov" ? <span>ROV目前由其他組操作</span> : null}
+            {rovAllowed ? <span>本輪只有你們小組可進行ROV</span> : null}
+          </div>
           <div className="fragment-case">
             <p>檔案碎片盒</p>
             <div className="fragment-grid">
@@ -335,7 +386,7 @@ export default function Home() {
                 <section>
                   <p className="eyebrow">任務目標</p>
                   <h2>你們不是尋寶者，<br />而是遺址調查員。</h2>
-                  <p>每完成一個分頁並通過檢核，就能取得一枚檔案碎片。完成後下載該頁成果圖，上傳至班級Padlet保存調查紀錄。</p>
+                  <p>每完成一個分頁並通過檢核，就能取得一枚檔案碎片。每輪只有一組可以進行ROV，其他三組依輪轉表完成不同的陸上任務。</p>
                 </section>
                 <ol className="steps">
                   <li><b>01</b><span><strong>填寫調查隊資料</strong>輸入小組與三位成員姓名。</span></li>
@@ -343,6 +394,20 @@ export default function Home() {
                   <li><b>03</b><span><strong>下載每頁成果PNG</strong>檔案含小組、答案與所得碎片。</span></li>
                   <li><b>04</b><span><strong>上傳班級Padlet</strong>最後集齊碎片完成沉船結案。</span></li>
                 </ol>
+              </div>
+              <div className="rotation-table-wrap">
+                <p className="eyebrow">四組輪轉表｜每輪15分鐘</p>
+                <h2>一次只有一組進行ROV</h2>
+                <div className="rotation-table" role="table" aria-label="四組任務輪轉表">
+                  <div className="table-head">組別</div><div className="table-head">第1輪</div><div className="table-head">第2輪</div><div className="table-head">第3輪</div><div className="table-head">第4輪</div>
+                  {Object.entries(rotationStations).map(([group, stations]) => (
+                    <div className="table-row" key={group}>
+                      <b>{group}</b>
+                      {stations.map((station, index) => <span key={`${group}-${index}`} className={station === "rov" ? "rov-cell" : ""}>{stationNames[station]}</span>)}
+                    </div>
+                  ))}
+                </div>
+                <p className="rotation-note">「影像＋文化資產」完成任務01、02；「工具＋文物」完成任務03、06。老師每15分鐘宣布換輪。</p>
               </div>
               <button className="primary large" onClick={() => navigate("image")}>開始第一項任務 <span>→</span></button>
             </>
@@ -379,7 +444,20 @@ export default function Home() {
             </TaskLayout>
           )}
 
-          {active === "rov" && (
+          {active === "rov" && !rovAllowed && (
+            <div className="rov-locked">
+              <img src="/rov-team.png" alt="一組三位學生操作ROV" />
+              <div>
+                <p className="eyebrow">ROV航道管制</p>
+                <h1>本輪尚未輪到你們</h1>
+                <p>{selectedGroup && selectedRound ? `${selectedGroup}第${selectedRound}輪的指定任務是「${stationNames[currentStation]}」。` : "請先在左側選擇小組色別與目前輪次。"}</p>
+                <p>為避免池邊擁擠，每一輪只開放一組三位學生操作ROV。</p>
+                {currentStation ? <button className="primary" onClick={() => navigate(currentStation)}>前往本輪指定任務</button> : null}
+              </div>
+            </div>
+          )}
+
+          {active === "rov" && rovAllowed && (
             <TaskLayout number="04" title="ROV海底定位" subtitle="三人輪流：操作、觀測、纜線與紀錄" image="/rov-team.png">
               <div className="role-strip"><span>操作員</span><i>→</i><span>影像觀測員</span><i>→</i><span>安全紀錄員</span></div>
               <Field label="ROV找到的沉船編號或色碼" value={answers.rovCode ?? ""} onChange={(v) => update("rovCode", v)} placeholder="依現場水池任務填寫" />
@@ -422,7 +500,7 @@ export default function Home() {
             </TaskLayout>
           )}
 
-          {currentTask && (
+          {currentTask && !(currentTask.id === "rov" && !rovAllowed) && (
             <div className="task-footer">
               <div className={`feedback ${message.includes("完成") ? "success" : ""}`}>{message || "完成所有題目後，進行任務檢核。"}</div>
               <div className="task-actions">
