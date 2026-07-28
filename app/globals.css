@@ -232,6 +232,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .task-heading h1 { margin: 2px 0 8px; font-size: clamp(30px, 4vw, 47px); letter-spacing: -.03em; }
 .task-heading div > p:last-child { color: var(--muted); margin: 0; }
 .task-image { width: calc(100% - clamp(50px, 10vw, 128px)); max-height: 430px; margin: 0 clamp(25px, 5vw, 64px); object-fit: cover; border-radius: 18px; }
+.task-image.task-image-portrait { width: min(760px, calc(100% - clamp(50px, 10vw, 128px))); max-height: none; margin-inline: auto; display: block; object-fit: contain; border: 1px solid #b8d2cd; background: #082f3d; }
 .task-content { padding: 35px clamp(25px, 5vw, 64px) 45px; }
 .prompt-box, .case-clue { padding: 18px 20px; margin-bottom: 25px; border-left: 4px solid var(--sand); background: #fff4e7; color: #765934; border-radius: 0 12px 12px 0; line-height: 1.7; }
 .prompt-box b, .case-clue b { display: block; color: #83551e; margin-bottom: 4px; }
@@ -441,6 +442,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .task-footer { border-top: 1px solid var(--line); background: #f0f6f3; padding: 20px clamp(25px, 5vw, 64px); }
 .rov-locked { min-height: 680px; display: grid; grid-template-columns: 1.05fr .95fr; align-items: center; background: #f4f8f6; }
 .rov-locked img { width: 100%; height: 100%; min-height: 680px; object-fit: cover; filter: saturate(.55) brightness(.72); }
+.rov-locked img.rov-map { object-fit: contain; background: #083a50; filter: saturate(.7) brightness(.62); }
 .rov-locked > div { padding: clamp(32px, 6vw, 72px); }
 .rov-locked h1 { margin: 7px 0 18px; font-size: clamp(35px, 5vw, 57px); line-height: 1.1; }
 .rov-locked p:not(.eyebrow) { color: #63797d; line-height: 1.8; }

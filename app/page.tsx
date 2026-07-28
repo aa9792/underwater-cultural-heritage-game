@@ -855,7 +855,7 @@ export default function Home() {
 
           {active === "rov" && !rovAllowed && (
             <div className="rov-locked">
-              <img src="/rov-team.png" alt="一組三位學生操作ROV" />
+              <img className="rov-map" src="/underwater-exploration.png" alt="水下探索沉船任務地圖" />
               <div>
                 <p className="eyebrow">ROV航道管制</p>
                 <h1>本輪尚未輪到你們</h1>
@@ -867,7 +867,7 @@ export default function Home() {
           )}
 
           {active === "rov" && rovAllowed && (
-            <TaskLayout number="04" title="ROV海底定位" subtitle="先抽籤，再駕駛ROV辨認指定沉船" image="/rov-team.png">
+            <TaskLayout number="04" title="ROV海底定位" subtitle="先抽籤，再駕駛ROV辨認指定沉船" image="/underwater-exploration.png">
               <div className="role-strip"><span>操作員</span><i>→</i><span>影像觀測員</span><i>→</i><span>安全紀錄員</span></div>
               <div className="draw-mission">
                 <span>DRAW LOCK · 01—06</span>
@@ -995,7 +995,7 @@ function TaskLayout({
         <span>{number}</span>
         <div><p className="eyebrow">學習任務</p><h1>{title}</h1><p>{subtitle}</p></div>
       </div>
-      {image ? <img className="task-image" src={image} alt="" /> : null}
+      {image ? <img className={`task-image ${image === "/underwater-exploration.png" ? "task-image-portrait" : ""}`} src={image} alt="" /> : null}
       <div className="task-content">{children}</div>
     </>
   );
