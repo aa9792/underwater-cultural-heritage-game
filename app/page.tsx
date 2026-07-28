@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Answers = Record<string, string>;
 
@@ -101,6 +101,123 @@ export default function Home() {
   const [completed, setCompleted] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const [musicOn, setMusicOn] = useState(true);
+  const [audioReady, setAudioReady] = useState(false);
+  const audioRef = useRef<{
+    context: AudioContext;
+    master: GainNode;
+    timers: number[];
+    sources: AudioScheduledSourceNode[];
+  } | null>(null);
+
+  const startMusic = async () => {
+    if (audioRef.current) {
+      await audioRef.current.context.resume();
+      const now = audioRef.current.context.currentTime;
+      audioRef.current.master.gain.cancelScheduledValues(now);
+      audioRef.current.master.gain.linearRampToValueAtTime(0.075, now + 0.7);
+      setMusicOn(true);
+      setAudioReady(true);
+      return;
+    }
+
+    const AudioContextClass = window.AudioContext;
+    const context = new AudioContextClass();
+    await context.resume();
+    const master = context.createGain();
+    master.gain.setValueAtTime(0.0001, context.currentTime);
+    master.gain.exponentialRampToValueAtTime(0.075, context.currentTime + 1.5);
+    master.connect(context.destination);
+
+    const ambience = context.createBiquadFilter();
+    ambience.type = "lowpass";
+    ambience.frequency.value = 480;
+    ambience.Q.value = 1.2;
+    ambience.connect(master);
+
+    const padGain = context.createGain();
+    padGain.gain.value = 0.32;
+    padGain.connect(ambience);
+    const sources: AudioScheduledSourceNode[] = [];
+    [65.41, 98, 130.81].forEach((frequency, index) => {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = index === 1 ? "triangle" : "sine";
+      oscillator.frequency.value = frequency;
+      oscillator.detune.value = index * 5 - 4;
+      gain.gain.value = index === 0 ? 0.5 : 0.18;
+      oscillator.connect(gain).connect(padGain);
+      oscillator.start();
+      sources.push(oscillator);
+    });
+
+    const lfo = context.createOscillator();
+    const lfoGain = context.createGain();
+    lfo.frequency.value = 0.075;
+    lfoGain.gain.value = 0.12;
+    lfo.connect(lfoGain).connect(padGain.gain);
+    lfo.start();
+    sources.push(lfo);
+
+    const makeSonar = () => {
+      const now = context.currentTime;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(880, now);
+      oscillator.frequency.exponentialRampToValueAtTime(360, now + 1.4);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.17, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.5);
+      oscillator.connect(gain).connect(master);
+      oscillator.start(now);
+      oscillator.stop(now + 1.6);
+    };
+
+    const makeBubble = () => {
+      const now = context.currentTime;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      const base = 310 + Math.random() * 300;
+      oscillator.frequency.setValueAtTime(base, now);
+      oscillator.frequency.exponentialRampToValueAtTime(base * 1.65, now + 0.18);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.035, now + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+      oscillator.connect(gain).connect(master);
+      oscillator.start(now);
+      oscillator.stop(now + 0.25);
+    };
+
+    makeSonar();
+    const timers = [
+      window.setInterval(makeSonar, 7200),
+      window.setInterval(makeBubble, 1350),
+    ];
+    audioRef.current = { context, master, timers, sources };
+    setMusicOn(true);
+    setAudioReady(true);
+  };
+
+  const toggleMusic = async () => {
+    if (!audioRef.current) {
+      await startMusic();
+      return;
+    }
+    const { context, master } = audioRef.current;
+    const now = context.currentTime;
+    master.gain.cancelScheduledValues(now);
+    if (musicOn) {
+      master.gain.linearRampToValueAtTime(0.0001, now + 0.35);
+      setMusicOn(false);
+    } else {
+      await context.resume();
+      master.gain.linearRampToValueAtTime(0.075, now + 0.6);
+      setMusicOn(true);
+      setAudioReady(true);
+    }
+  };
 
   useEffect(() => {
     const saved = localStorage.getItem("deep-sea-learning-state-v2");
@@ -122,6 +239,17 @@ export default function Home() {
     if (!loaded) return;
     localStorage.setItem("deep-sea-learning-state-v2", JSON.stringify({ answers, completed }));
   }, [answers, completed, loaded]);
+
+  useEffect(() => {
+    return () => {
+      if (!audioRef.current) return;
+      audioRef.current.timers.forEach((timer) => window.clearInterval(timer));
+      audioRef.current.sources.forEach((source) => {
+        try { source.stop(); } catch { /* already stopped */ }
+      });
+      void audioRef.current.context.close();
+    };
+  }, []);
 
   const update = (key: string, value: string) => {
     setAnswers((current) => ({ ...current, [key]: value }));
@@ -290,6 +418,18 @@ export default function Home() {
 
   return (
     <main>
+      {!audioReady && musicOn ? (
+        <div className="sound-gate" role="dialog" aria-modal="true" aria-label="啟動水底探險音樂">
+          <div className="sound-gate-card">
+            <span className="sound-rings"><i /></span>
+            <p className="eyebrow">UNDERWATER AUDIO</p>
+            <h2>準備潛入海底了嗎？</h2>
+            <p>點一下啟動水流、氣泡與聲納組成的探險配樂。</p>
+            <button className="primary" onClick={() => void startMusic()}>♫ 啟動水底探險</button>
+            <button className="quiet-entry" onClick={() => { setMusicOn(false); setAudioReady(true); }}>無聲進入</button>
+          </div>
+        </div>
+      ) : null}
       <header className="topbar">
         <div className="brand">
           <span className="sonar-mark"><i /></span>
@@ -298,9 +438,21 @@ export default function Home() {
             <span>海底檔案解密行動</span>
           </div>
         </div>
-        <div className="progress-wrap" aria-label={`任務進度 ${progress}%`}>
-          <span>{completed.length} / {tasks.length} 枚碎片</span>
-          <div className="progress-track"><i style={{ width: `${progress}%` }} /></div>
+        <div className="top-actions">
+          <button
+            type="button"
+            className={`sound-toggle ${musicOn ? "playing" : ""}`}
+            onClick={() => void toggleMusic()}
+            aria-label={musicOn ? "關閉水底探險音樂" : "開啟水底探險音樂"}
+            aria-pressed={musicOn}
+          >
+            <span>{musicOn ? "♫" : "×"}</span>
+            <b>{musicOn ? "音樂開啟" : "音樂關閉"}</b>
+          </button>
+          <div className="progress-wrap" aria-label={`任務進度 ${progress}%`}>
+            <span>{completed.length} / {tasks.length} 枚碎片</span>
+            <div className="progress-track"><i style={{ width: `${progress}%` }} /></div>
+          </div>
         </div>
       </header>
 
