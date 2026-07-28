@@ -747,7 +747,14 @@ export default function Home() {
               <div className="task-actions">
                 <button className="secondary" onClick={finishTask}>{completed.includes(currentTask.id) ? "再次檢核" : "檢核並取得碎片"}</button>
                 <button className="primary" disabled={!completed.includes(currentTask.id)} onClick={() => downloadPage(currentTask.id)}>下載本頁成果 PNG</button>
-                <a className="padlet-link" href="https://padlet.com/" target="_blank" rel="noreferrer">前往 Padlet ↗</a>
+                <a
+                  className="padlet-link"
+                  href={currentTask.id === "image" ? "https://padlet.com/klpt/breakout-room/6RDZ2ybnGOW7qyej-kr73X52OkPOavM89" : "https://padlet.com/"}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {currentTask.id === "image" ? "上傳影像偵察成果至 Padlet ↗" : "前往 Padlet ↗"}
+                </a>
               </div>
             </div>
           )}
