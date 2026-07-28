@@ -714,18 +714,12 @@ export default function Home() {
           {active === "heritage" && (
             <TaskLayout number="02" title="沉沒的時間膠囊" subtitle="閱讀蘇布倫號的故事，擷取沉船檔案中的重要訊息">
               <div className="story-file">
-                <div className="story-file-head">
-                  <div><span>ARCHIVE STORY</span><b>沉船故事檔案 S-1901</b></div>
-                  <i>閱讀後完成5道訊息鎖</i>
-                </div>
                 <article>
                   <p className="story-lead">濃霧中的蘇布倫號</p>
-                  <p><span className="drop-cap">1</span><b>1901年</b>，一艘名為「蘇布倫號」的船航行到<b>馬祖東引海域</b>。海面漸漸被濃霧包圍，原本清楚的海岸與礁石變得難以辨認。</p>
-                  <p><span className="drop-cap">2</span>濃霧造成<b>視線不良</b>，船員很難看清前方航路。蘇布倫號最後<b>撞上礁石並沉沒</b>，船上的航程就此停在東引海域。</p>
-                  <p><span className="drop-cap">3</span>多年後，人們調查這處沉船遺址，記錄到<b>船體零件</b>，以及船上約<b>800噸身分不明的貨物</b>。這些貨物究竟是什麼，仍需要更多研究才能回答。</p>
-                  <p><span className="drop-cap">4</span>蘇布倫號留下的影響不只是一艘沉船。為了改善船隻在這片海域航行的安全，<b>英國後來在東引建造燈塔</b>。燈塔能在能見度不佳時提供航行指引，也使這場事故成為人們重視<b>航海安全</b>的重要提醒。</p>
+                  <p>1901年，一艘名為「蘇布倫號」的船航行到馬祖東引海域。海面漸漸被濃霧包圍，原本清楚的海岸與礁石變得難以辨認。濃霧造成視線不良，船員很難看清前方航路。蘇布倫號最後撞上礁石並沉沒，船上的航程就此停在東引海域。</p>
+                  <p>多年後，人們調查這處沉船遺址，記錄到船體零件，以及船上約800噸身分不明的貨物。這些貨物究竟是什麼，仍需要更多研究才能回答。</p>
+                  <p>蘇布倫號留下的影響不只是一艘沉船。為了改善船隻在這片海域航行的安全，英國後來在東引建造燈塔。燈塔能在能見度不佳時提供航行指引，也使這場事故成為人們重視航海安全的重要提醒。</p>
                 </article>
-                <div className="story-source-note">本故事依課程資料中的蘇布倫號沉船線索改寫；粗體文字不一定都是答案，請依題意判讀。</div>
               </div>
 
               <div className="reading-mission">
@@ -827,11 +821,21 @@ export default function Home() {
                 <button className="primary" disabled={!completed.includes(currentTask.id)} onClick={() => downloadPage(currentTask.id)}>下載本頁成果 PNG</button>
                 <a
                   className="padlet-link"
-                  href={currentTask.id === "image" ? "https://padlet.com/klpt/breakout-room/6RDZ2ybnGOW7qyej-kr73X52OkPOavM89" : "https://padlet.com/"}
+                  href={
+                    currentTask.id === "image"
+                      ? "https://padlet.com/klpt/breakout-room/6RDZ2ybnGOW7qyej-kr73X52OkPOavM89"
+                      : currentTask.id === "heritage"
+                        ? "https://padlet.com/klpt/breakout-room/nEw64Ow9y9E54aPB-kr73X52OkPOavM89"
+                        : "https://padlet.com/"
+                  }
                   target="_blank"
                   rel="noreferrer"
                 >
-                  {currentTask.id === "image" ? "上傳影像偵察成果至 Padlet ↗" : "前往 Padlet ↗"}
+                  {currentTask.id === "image"
+                    ? "上傳影像偵察成果至 Padlet ↗"
+                    : currentTask.id === "heritage"
+                      ? "上傳蘇布倫號故事任務至 Padlet ↗"
+                      : "前往 Padlet ↗"}
                 </a>
               </div>
               {completed.includes(currentTask.id) ? (
