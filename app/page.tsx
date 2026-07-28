@@ -1002,6 +1002,10 @@ export default function Home() {
                           ? "https://padlet.com/klpt/breakout-room/65XOvBYaEaxVqGBQ-kr73X52OkPOavM89"
                           : currentTask.id === "artifact"
                             ? "https://padlet.com/klpt/breakout-room/xPdL4gElDldkqpwK-kr73X52OkPOavM89"
+                            : currentTask.id === "morse"
+                              ? "https://padlet.com/klpt/breakout-room/d6AO26JjQmdV2ojL-kr73X52OkPOavM89"
+                              : currentTask.id === "rov"
+                                ? "https://padlet.com/klpt/breakout-room/JZaQvQDV3OOjqnYK-kr73X52OkPOavM89"
                         : "https://padlet.com/"
                   }
                   target="_blank"
@@ -1015,6 +1019,10 @@ export default function Home() {
                         ? "上傳考古工具配對成果至 Padlet ↗"
                         : currentTask.id === "artifact"
                           ? "上傳文物鑑識與保存成果至 Padlet ↗"
+                          : currentTask.id === "morse"
+                            ? "上傳電報解密成果至 Padlet ↗"
+                            : currentTask.id === "rov"
+                              ? "上傳ROV海底定位成果至 Padlet ↗"
                       : "前往 Padlet ↗"}
                 </a>
               </div>
