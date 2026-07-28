@@ -313,14 +313,14 @@ export default function Home() {
   };
 
   useEffect(() => {
-    const saved = localStorage.getItem("deep-sea-learning-state-v6");
+    const saved = localStorage.getItem("deep-sea-learning-state-v7");
     if (saved) {
       try {
         const data = JSON.parse(saved);
         setAnswers(data.answers ?? {});
         setCompleted(data.completed ?? []);
       } catch {
-        localStorage.removeItem("deep-sea-learning-state-v6");
+        localStorage.removeItem("deep-sea-learning-state-v7");
       }
     }
     const hash = window.location.hash.replace("#", "");
@@ -338,7 +338,7 @@ export default function Home() {
 
   useEffect(() => {
     if (!loaded) return;
-    localStorage.setItem("deep-sea-learning-state-v6", JSON.stringify({ answers, completed }));
+    localStorage.setItem("deep-sea-learning-state-v7", JSON.stringify({ answers, completed }));
   }, [answers, completed, loaded]);
 
   useEffect(() => {
@@ -354,6 +354,15 @@ export default function Home() {
 
   const update = (key: string, value: string) => {
     setAnswers((current) => ({ ...current, [key]: value }));
+    setMessage("");
+  };
+
+  const selectGroup = (group: string) => {
+    setAnswers((current) => ({
+      ...current,
+      teamGroup: group,
+      currentRound: group ? "1" : "",
+    }));
     setMessage("");
   };
 
@@ -672,7 +681,7 @@ export default function Home() {
           <p className="eyebrow">調查隊資料</p>
           <label className="field">
             <span>小組色別</span>
-            <select value={answers.teamGroup ?? ""} onChange={(e) => update("teamGroup", e.target.value)}>
+            <select value={answers.teamGroup ?? ""} onChange={(e) => selectGroup(e.target.value)}>
               <option value="">請選擇組別</option>
               <option value="藍組">藍組</option>
               <option value="黃組">黃組</option>
@@ -680,21 +689,11 @@ export default function Home() {
               <option value="綠組">綠組</option>
             </select>
           </label>
-          <label className="field">
-            <span>目前輪次</span>
-            <select value={answers.currentRound ?? ""} onChange={(e) => update("currentRound", e.target.value)}>
-              <option value="">由老師宣布後選擇</option>
-              <option value="1">第1輪</option>
-              <option value="2">第2輪</option>
-              <option value="3">第3輪</option>
-              <option value="4">第4輪</option>
-            </select>
-          </label>
           <Field label="小組名稱" value={answers.teamName ?? ""} onChange={(v) => update("teamName", v)} placeholder="例如：藍鯨隊" />
           <Field label="三位成員" value={answers.members ?? ""} onChange={(v) => update("members", v)} placeholder="以頓號分隔姓名" />
           <div className={`rotation-now ${rovAllowed ? "rov-turn" : ""}`}>
             <small>本輪指定任務</small>
-            <strong>{currentStation ? stationNames[currentStation] : "請先選組別與輪次"}</strong>
+            <strong>{currentStation ? stationNames[currentStation] : "請先選擇組別"}</strong>
             {currentStation && currentStation !== "rov" ? <span>ROV目前由其他組操作</span> : null}
             {rovAllowed ? <span>本輪只有你們小組可進行ROV</span> : null}
           </div>
