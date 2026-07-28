@@ -415,6 +415,19 @@ export default function Home() {
   const currentTask = tasks.find((task) => task.id === active);
   const progress = Math.round((completed.length / tasks.length) * 100);
   const selectedGroup = answers.teamGroup ?? "";
+
+  useEffect(() => {
+    if (!loaded || !selectedGroup) return;
+    const teamName = (answers.teamName ?? "").trim();
+    const members = (answers.members ?? "").trim();
+    if (!teamName && !members) return;
+
+    const timer = window.setTimeout(() => {
+      void syncGroupProgress(completed);
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [answers.teamName, answers.members, selectedGroup, loaded]);
+
   const selectedSequence = groupTaskSequences[selectedGroup] ?? [];
   const currentRouteTask = selectedSequence.find((taskId) => !completed.includes(taskId)) ?? "";
   const isTaskUnlocked = (taskId: string) =>

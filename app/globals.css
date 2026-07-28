@@ -510,6 +510,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .teacher-group-head div span { color: var(--teal); font-size: 13px; font-weight: 900; }
 .teacher-group-head div strong { margin: 5px 0; font-size: 20px; }
 .teacher-group-head div small { color: #7b8e90; }
+.teacher-group-head div small b { color: inherit; }
 .teacher-group-head > b { color: var(--teal); font-size: 38px; }
 .teacher-group-head > b i { color: #8a9b99; font-size: 13px; font-style: normal; }
 .teacher-route { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin: 18px 0 12px; }
@@ -598,6 +599,34 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .record-stamps button em { border-color: #c99e08; color: #8b6c00; }
 .teacher-dashboard header > b { background: #fff2a8; color: #5c4900; }
 .teacher-groups > section { border-color: #bfd1e8; }
+.teacher-groups > section.group-blue {
+  border: 2px solid #2e82d2;
+  background: linear-gradient(145deg, #f6faff, #e4f1ff);
+  box-shadow: inset 0 6px 0 #2e82d2;
+}
+.teacher-groups > section.group-yellow {
+  border: 2px solid #dfb825;
+  background: linear-gradient(145deg, #fffdf2, #fff4b8);
+  box-shadow: inset 0 6px 0 #ffcf32;
+}
+.teacher-groups > section.group-red {
+  border: 2px solid #d85a5a;
+  background: linear-gradient(145deg, #fffafa, #ffe7e7);
+  box-shadow: inset 0 6px 0 #d85a5a;
+}
+.teacher-groups > section.group-green {
+  border: 2px solid #58a56a;
+  background: linear-gradient(145deg, #f8fff9, #e3f5e7);
+  box-shadow: inset 0 6px 0 #58a56a;
+}
+.teacher-groups > section.group-blue .teacher-group-head div span,
+.teacher-groups > section.group-blue .teacher-group-head > b { color: #155ea9; }
+.teacher-groups > section.group-yellow .teacher-group-head div span,
+.teacher-groups > section.group-yellow .teacher-group-head > b { color: #806200; }
+.teacher-groups > section.group-red .teacher-group-head div span,
+.teacher-groups > section.group-red .teacher-group-head > b { color: #a63434; }
+.teacher-groups > section.group-green .teacher-group-head div span,
+.teacher-groups > section.group-green .teacher-group-head > b { color: #347a45; }
 .teacher-route div.done { background: #fff0a5; color: #5a4700; }
 .teacher-route div.current { outline-color: #2e82d2; background: #e5f1ff; color: #155ea9; }
 .teacher-login { background: radial-gradient(circle at 20% 15%, #1d66ae, #082b59 58%); }

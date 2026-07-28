@@ -127,13 +127,18 @@ export default function TeacherPage() {
           const completedTasks = progress?.completed ?? [];
           const sequence = groupTaskSequences[groupName];
           const currentTaskId = sequence.find((taskId) => !completedTasks.includes(taskId));
+          const groupColorClass =
+            groupName === "藍組" ? "group-blue" :
+            groupName === "黃組" ? "group-yellow" :
+            groupName === "紅組" ? "group-red" :
+            "group-green";
           return (
-            <section key={groupName}>
+            <section key={groupName} className={groupColorClass}>
               <div className="teacher-group-head">
                 <div>
                   <span>{groupName}</span>
-                  <strong>{progress?.teamName || "尚未開始"}</strong>
-                  <small>{progress?.members || "等待學生首次過關同步"}</small>
+                  <strong>{progress?.teamName || "尚未命名"}</strong>
+                  <small><b>成員：</b>{progress?.members || "等待學生填寫"}</small>
                 </div>
                 <b>{completedTasks.length}<i>／6</i></b>
               </div>
