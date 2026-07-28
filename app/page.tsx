@@ -40,6 +40,22 @@ const stationTaskOrder: Record<string, string[]> = {
   morse: ["morse"],
 };
 
+const groupTaskSequences: Record<string, string[]> = {
+  藍組: ["rov", "tools", "artifact", "morse", "image", "heritage"],
+  黃組: ["image", "heritage", "rov", "tools", "artifact", "morse"],
+  紅組: ["morse", "image", "heritage", "rov", "tools", "artifact"],
+  綠組: ["tools", "artifact", "morse", "image", "heritage", "rov"],
+};
+
+const taskStation: Record<string, string> = {
+  rov: "rov",
+  image: "image",
+  heritage: "image",
+  tools: "artifact",
+  artifact: "artifact",
+  morse: "morse",
+};
+
 const shipCards = [
   ["博卡喇汽輪", "1892年｜澎湖姑婆嶼｜颱風觸礁", "絲綢、茶葉、硬幣、乘客生活用品"],
   ["山藤丸號", "二戰時期｜澎湖海域｜運輸途中觸礁", "船體零件、餐具、軍用品"],
@@ -380,36 +396,36 @@ export default function Home() {
   const rovPairCorrect =
     Boolean(rovExpectedShip) &&
     normalizeShipName(rovExpectedShip) === normalizeShipName(answers.rovShipName);
+  const orderedTabs = useMemo(() => {
+    const sequence = groupTaskSequences[selectedGroup];
+    if (!sequence) return tabs;
+    const orderedTasks = sequence
+      .map((id) => tasks.find((task) => task.id === id))
+      .filter((task): task is (typeof tasks)[number] => Boolean(task));
+    return [tabs[0], ...orderedTasks, tabs[tabs.length - 1]];
+  }, [selectedGroup]);
+  const missionNumber = (taskId: string, fallback: string) => {
+    const position = groupTaskSequences[selectedGroup]?.indexOf(taskId) ?? -1;
+    return position >= 0 ? String(position + 1).padStart(2, "0") : fallback;
+  };
 
   const nextStep = useMemo(() => {
-    if (!currentTask || !selectedGroup || !selectedRound || !currentStation) return null;
-    const tasksInStation = stationTaskOrder[currentStation] ?? [];
-    const position = tasksInStation.indexOf(currentTask.id);
-
+    if (!currentTask || !selectedGroup) return null;
+    const sequence = groupTaskSequences[selectedGroup] ?? [];
+    const position = sequence.indexOf(currentTask.id);
     if (position === -1) {
-      const target = tasksInStation[0];
-      return target
-        ? { target, round: selectedRound, label: `前往本輪指定關卡：${stationNames[currentStation]}` }
-        : null;
+      const target = sequence[0];
+      return target ? { target, round: 1, label: `前往${selectedGroup}第一關` } : null;
     }
-
-    if (position < tasksInStation.length - 1) {
-      const target = tasksInStation[position + 1];
-      const targetName = tasks.find((task) => task.id === target)?.label ?? "下一關";
-      return { target, round: selectedRound, label: `前往下一關：${targetName}` };
+    if (position === sequence.length - 1) {
+      return { target: "final", round: 4, label: "六關完成，前往最終檔案" };
     }
-
-    if (selectedRound < 4) {
-      const nextRound = selectedRound + 1;
-      const nextStation = rotationStations[selectedGroup]?.[nextRound - 1];
-      const target = stationTaskOrder[nextStation]?.[0];
-      return target
-        ? { target, round: nextRound, label: `前往第${nextRound}輪：${stationNames[nextStation]}` }
-        : null;
-    }
-
-    return { target: "final", round: 4, label: "四輪完成，前往最終檔案" };
-  }, [currentTask, currentStation, selectedGroup, selectedRound]);
+    const target = sequence[position + 1];
+    const targetName = tasks.find((task) => task.id === target)?.label ?? "下一關";
+    const nextStation = taskStation[target];
+    const nextRound = rotationStations[selectedGroup]?.indexOf(nextStation) + 1 || selectedRound;
+    return { target, round: nextRound, label: `前往下一關：${targetName}` };
+  }, [currentTask, selectedGroup, selectedRound]);
 
   const validation = useMemo<Record<string, { ok: boolean; hint: string }>>(
     () => ({
@@ -498,6 +514,17 @@ export default function Home() {
     if (!nextStep) return;
     if (nextStep.round !== selectedRound) update("currentRound", String(nextStep.round));
     navigate(nextStep.target);
+  };
+
+  const startGroupRoute = () => {
+    if (!selectedGroup) {
+      window.alert("請先在左側選擇小組色別。");
+      return;
+    }
+    const target = groupTaskSequences[selectedGroup]?.[0];
+    if (!target) return;
+    update("currentRound", "1");
+    navigate(target);
   };
 
   const downloadPage = (taskId: string) => {
@@ -624,7 +651,7 @@ export default function Home() {
       </header>
 
       <nav className="tabs" aria-label="學習任務分頁">
-        {tabs.map((tab, index) => {
+        {orderedTabs.map((tab, index) => {
           const done = completed.includes(tab.id);
           return (
             <button
@@ -728,12 +755,14 @@ export default function Home() {
                 </div>
                 <p className="rotation-note">「影像＋文化資產」完成任務01、02；「工具＋文物」完成任務03、06。老師每15分鐘宣布換輪。</p>
               </div>
-              <button className="primary large" onClick={() => navigate("image")}>開始第一項任務 <span>→</span></button>
+              <button className="primary large" onClick={startGroupRoute}>
+                {selectedGroup ? `開始${selectedGroup}第一關` : "選擇組別後開始任務"} <span>→</span>
+              </button>
             </>
           )}
 
           {active === "image" && (
-            <TaskLayout number="01" title="水下影像偵察" subtitle="破解影像代號 A-01，找出藏在遺址裡的六項證據">
+            <TaskLayout number={missionNumber("image", "01")} title="水下影像偵察" subtitle="破解影像代號 A-01，找出藏在遺址裡的六項證據">
               <div className="decoder-intro">
                 <div><span>CLASSIFIED</span><b>影像檔案 A-01</b></div>
                 <p>調查船只傳回一張水下影像。請放大觀察、排除干擾選項，完成四道證據鎖。</p>
@@ -792,7 +821,7 @@ export default function Home() {
           )}
 
           {active === "heritage" && (
-            <TaskLayout number="02" title="沉沒的時間膠囊" subtitle="閱讀蘇布倫號的故事，擷取沉船檔案中的重要訊息">
+            <TaskLayout number={missionNumber("heritage", "02")} title="沉沒的時間膠囊" subtitle="閱讀蘇布倫號的故事，擷取沉船檔案中的重要訊息">
               <div className="story-file">
                 <article>
                   <p className="story-lead">濃霧中的蘇布倫號</p>
@@ -827,7 +856,7 @@ export default function Home() {
           )}
 
           {active === "tools" && (
-            <TaskLayout number="03" title="水下考古工具箱" subtitle="翻開記憶卡，找出工具、角色與任務的正確連結">
+            <TaskLayout number={missionNumber("tools", "03")} title="水下考古工具箱" subtitle="翻開記憶卡，找出工具、角色與任務的正確連結">
               <div className="tool-mission-intro">
                 <span>TOOLBOX MEMORY LOCK</span>
                 <h2>第一階段｜記憶翻卡</h2>
@@ -893,7 +922,7 @@ export default function Home() {
           )}
 
           {active === "rov" && rovAllowed && (
-            <TaskLayout number="04" title="ROV海底定位" subtitle="先抽籤，再駕駛ROV辨認指定沉船" image="/underwater-exploration.png">
+            <TaskLayout number={missionNumber("rov", "04")} title="ROV海底定位" subtitle="先抽籤，再駕駛ROV辨認指定沉船" image="/underwater-exploration.png">
               <div className="role-strip"><span>操作員</span><i>→</i><span>影像觀測員</span><i>→</i><span>安全紀錄員</span></div>
               <div className="draw-mission">
                 <span>DRAW LOCK · 01—06</span>
@@ -918,7 +947,7 @@ export default function Home() {
           )}
 
           {active === "morse" && (
-            <TaskLayout number="05" title="大清電報局解密" subtitle="破損電報中藏著沉船的最後情報">
+            <TaskLayout number={missionNumber("morse", "05")} title="大清電報局解密" subtitle="破損電報中藏著沉船的最後情報">
               <div className="morse-tape">
                 <span>INTERCEPTED MESSAGE</span>
                 <b>... --- ...</b>
@@ -935,7 +964,7 @@ export default function Home() {
           )}
 
           {active === "artifact" && (
-            <TaskLayout number="06" title="文物鑑識與保存" subtitle="文物的價值來自它與遺址的關係" image="/artifact-board.png">
+            <TaskLayout number={missionNumber("artifact", "06")} title="文物鑑識與保存" subtitle="文物的價值來自它與遺址的關係" image="/artifact-board.png">
               <div className="evidence-card">
                 <span>未知沉船證物袋</span>
                 <p>銅製品　／　砲彈　／　日式青花瓷片　／　白釉瓷盤</p>
