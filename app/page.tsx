@@ -393,6 +393,12 @@ export default function Home() {
   const currentTask = tasks.find((task) => task.id === active);
   const progress = Math.round((completed.length / tasks.length) * 100);
   const selectedGroup = answers.teamGroup ?? "";
+  const selectedSequence = groupTaskSequences[selectedGroup] ?? [];
+  const currentRouteTask = selectedSequence.find((taskId) => !completed.includes(taskId)) ?? "";
+  const isTaskUnlocked = (taskId: string) =>
+    Boolean(selectedGroup) && (completed.includes(taskId) || taskId === currentRouteTask);
+  const activeTaskLocked = Boolean(currentTask && !isTaskUnlocked(currentTask.id));
+  const finalLocked = active === "final" && completed.length < tasks.length;
   const selectedRound = Number(answers.currentRound ?? "0");
   const currentStation =
     selectedGroup && selectedRound
@@ -662,13 +668,17 @@ export default function Home() {
       <nav className="tabs" aria-label="學習任務分頁">
         {orderedTabs.map((tab, index) => {
           const done = completed.includes(tab.id);
+          const isMissionTab = tasks.some((task) => task.id === tab.id);
+          const locked = (isMissionTab && !isTaskUnlocked(tab.id)) || (tab.id === "final" && completed.length < tasks.length);
           return (
             <button
               key={tab.id}
               onClick={() => navigate(tab.id)}
-              className={`${active === tab.id ? "active" : ""} ${done ? "done" : ""}`}
+              disabled={locked}
+              title={locked ? "請先完成目前指定關卡" : undefined}
+              className={`${active === tab.id ? "active" : ""} ${done ? "done" : ""} ${locked ? "locked" : ""}`}
             >
-              <span className="tab-number">{done ? "✓" : index}</span>
+              <span className="tab-number">{done ? "✓" : locked ? "鎖" : index}</span>
               <span className="tab-wide">{tab.label}</span>
               <span className="tab-short">{tab.short}</span>
             </button>
@@ -704,8 +714,9 @@ export default function Home() {
                 <button
                   key={task.id}
                   className={completed.includes(task.id) ? "found" : ""}
+                  disabled={!isTaskUnlocked(task.id)}
                   onClick={() => navigate(task.id)}
-                  title={completed.includes(task.id) ? task.fragment : "尚未取得"}
+                  title={completed.includes(task.id) ? task.fragment : isTaskUnlocked(task.id) ? "目前指定關卡" : "尚未解鎖"}
                 >
                   <span>{completed.includes(task.id) ? task.icon : "?"}</span>
                   <small>{completed.includes(task.id) ? task.fragment : "待調查"}</small>
@@ -717,6 +728,28 @@ export default function Home() {
         </aside>
 
         <article className="mission-card">
+          {activeTaskLocked ? (
+            <div className="route-locked">
+              <span>ROUTE LOCKED</span>
+              <h1>這一關尚未開放</h1>
+              <p>請依照{selectedGroup || "小組"}安排路線完成目前任務，過關後系統才會解鎖下一關。</p>
+              {currentRouteTask ? (
+                <button className="primary" onClick={() => navigate(currentRouteTask)}>
+                  前往目前指定關卡：{tasks.find((task) => task.id === currentRouteTask)?.label}
+                </button>
+              ) : (
+                <button className="primary" onClick={() => navigate("briefing")}>返回任務說明並選擇組別</button>
+              )}
+            </div>
+          ) : null}
+          {finalLocked ? (
+            <div className="route-locked">
+              <span>FINAL FILE LOCKED</span>
+              <h1>最終檔案尚未開放</h1>
+              <p>必須依序完成六個關卡並集齊所有碎片，才能進入最終任務。</p>
+              {currentRouteTask ? <button className="primary" onClick={() => navigate(currentRouteTask)}>返回目前指定關卡</button> : null}
+            </div>
+          ) : null}
           {active === "briefing" && (
             <>
               <div className="hero">
@@ -760,7 +793,7 @@ export default function Home() {
             </>
           )}
 
-          {active === "image" && (
+          {active === "image" && !activeTaskLocked && (
             <TaskLayout number={missionNumber("image", "01")} title="水下影像偵察" subtitle="破解影像代號 A-01，找出藏在遺址裡的六項證據">
               <div className="decoder-intro">
                 <div><span>CLASSIFIED</span><b>影像檔案 A-01</b></div>
@@ -819,7 +852,7 @@ export default function Home() {
             </TaskLayout>
           )}
 
-          {active === "heritage" && (
+          {active === "heritage" && !activeTaskLocked && (
             <TaskLayout number={missionNumber("heritage", "02")} title="沉沒的時間膠囊" subtitle="閱讀蘇布倫號的故事，擷取沉船檔案中的重要訊息">
               <div className="story-file">
                 <article>
@@ -854,7 +887,7 @@ export default function Home() {
             </TaskLayout>
           )}
 
-          {active === "tools" && (
+          {active === "tools" && !activeTaskLocked && (
             <TaskLayout number={missionNumber("tools", "03")} title="水下考古工具箱" subtitle="翻開記憶卡，找出工具、角色與任務的正確連結">
               <div className="tool-mission-intro">
                 <span>TOOLBOX MEMORY LOCK</span>
@@ -907,7 +940,7 @@ export default function Home() {
             </TaskLayout>
           )}
 
-          {active === "rov" && !rovAllowed && (
+          {active === "rov" && !activeTaskLocked && !rovAllowed && !completed.includes("rov") && (
             <div className="rov-locked">
               <img className="rov-map" src="/underwater-exploration.png" alt="水下探索沉船任務地圖" />
               <div>
@@ -920,7 +953,7 @@ export default function Home() {
             </div>
           )}
 
-          {active === "rov" && rovAllowed && (
+          {active === "rov" && !activeTaskLocked && (rovAllowed || completed.includes("rov")) && (
             <TaskLayout number={missionNumber("rov", "04")} title="ROV海底定位" subtitle="先抽籤，再駕駛ROV辨認指定沉船" image="/underwater-exploration.png">
               <div className="role-strip"><span>操作員</span><i>→</i><span>影像觀測員</span><i>→</i><span>安全紀錄員</span></div>
               <div className="draw-mission">
@@ -945,7 +978,7 @@ export default function Home() {
             </TaskLayout>
           )}
 
-          {active === "morse" && (
+          {active === "morse" && !activeTaskLocked && (
             <TaskLayout number={missionNumber("morse", "05")} title="大清電報局解密" subtitle="破損電報中藏著沉船的最後情報">
               <figure className="morse-reference">
                 <figcaption>
@@ -970,7 +1003,7 @@ export default function Home() {
             </TaskLayout>
           )}
 
-          {active === "artifact" && (
+          {active === "artifact" && !activeTaskLocked && (
             <TaskLayout number={missionNumber("artifact", "06")} title="文物鑑識與保存" subtitle="文物的價值來自它與遺址的關係" image="/artifact-board.png">
               <div className="evidence-card">
                 <span>未知沉船證物袋</span>
@@ -985,7 +1018,7 @@ export default function Home() {
             </TaskLayout>
           )}
 
-          {currentTask && !(currentTask.id === "rov" && !rovAllowed) && (
+          {currentTask && !activeTaskLocked && !(currentTask.id === "rov" && !rovAllowed && !completed.includes("rov")) && (
             <div className="task-footer">
               <div className={`feedback ${message.includes("完成") ? "success" : ""}`}>{message || "完成所有題目後，進行任務檢核。"}</div>
               <div className="task-actions">
@@ -1044,7 +1077,7 @@ export default function Home() {
             </div>
           )}
 
-          {active === "final" && (
+          {active === "final" && !finalLocked && (
             <FinalPage completed={completed} answers={answers} update={update} downloadPage={downloadPage} navigate={navigate} />
           )}
         </article>

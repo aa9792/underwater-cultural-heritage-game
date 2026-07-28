@@ -133,6 +133,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .tabs button:hover { color: var(--teal); background: #f0f7f4; }
 .tabs button.active { color: var(--deep); border-bottom-color: var(--sea); background: #ecf5f1; }
 .tabs button.done .tab-number { background: var(--lime); color: #315a42; border-color: transparent; }
+.tabs button:disabled { opacity: .42; cursor: not-allowed; background: #f2f4f3; }
+.tabs button.locked .tab-number { font-size: 9px; background: #d8dfdd; color: #657674; }
 .tab-number { width: 23px; height: 23px; display: inline-grid; place-items: center; border: 1px solid #b7cac6; border-radius: 50%; font-size: 11px; }
 .tab-short { display: none; }
 
@@ -455,6 +457,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .rov-locked > div { padding: clamp(32px, 6vw, 72px); }
 .rov-locked h1 { margin: 7px 0 18px; font-size: clamp(35px, 5vw, 57px); line-height: 1.1; }
 .rov-locked p:not(.eyebrow) { color: #63797d; line-height: 1.8; }
+.route-locked { min-height: 620px; padding: clamp(45px, 9vw, 110px); display: flex; flex-direction: column; align-items: flex-start; justify-content: center; background: radial-gradient(circle at 80% 20%, #164f5d, #062d3b 58%); color: white; }
+.route-locked > span { color: var(--sand); font: 800 11px "Courier New", monospace; letter-spacing: .18em; }
+.route-locked h1 { margin: 9px 0 14px; font-size: clamp(38px, 6vw, 66px); }
+.route-locked p { max-width: 620px; margin: 0 0 28px; color: #c4dad7; font-size: 17px; line-height: 1.8; }
+.route-locked .primary { background: var(--lime); border-color: var(--lime); color: #254b37; }
+.fragment-grid button:disabled { opacity: .38; cursor: not-allowed; }
 .feedback { min-height: 25px; color: #856227; font-size: 14px; margin-bottom: 12px; }
 .feedback.success { color: #31734d; font-weight: 800; }
 .task-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
