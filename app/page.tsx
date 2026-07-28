@@ -168,6 +168,7 @@ export default function Home() {
   const [imageZoom, setImageZoom] = useState(false);
   const [openToolCards, setOpenToolCards] = useState<string[]>([]);
   const [toolCardsLocked, setToolCardsLocked] = useState(false);
+  const [shuffledToolCards, setShuffledToolCards] = useState([...toolMemoryCards]);
   const audioRef = useRef<{
     context: AudioContext;
     master: GainNode;
@@ -297,6 +298,14 @@ export default function Home() {
     }
     const hash = window.location.hash.replace("#", "");
     if (tabs.some((tab) => tab.id === hash)) setActive(hash);
+    setShuffledToolCards((cards) => {
+      const shuffled = [...cards];
+      for (let index = shuffled.length - 1; index > 0; index -= 1) {
+        const swapIndex = Math.floor(Math.random() * (index + 1));
+        [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+      }
+      return shuffled;
+    });
     setLoaded(true);
   }, []);
 
@@ -792,7 +801,7 @@ export default function Home() {
                 <b>已找到 {matchedToolPairs.length}／6 組</b>
               </div>
               <div className="memory-grid" aria-label="水下考古記憶翻卡">
-                {toolMemoryCards.map((card, index) => {
+                {shuffledToolCards.map((card, index) => {
                   const isOpen = openToolCards.includes(card.id) || matchedToolPairs.includes(card.pair);
                   const isMatched = matchedToolPairs.includes(card.pair);
                   return (
