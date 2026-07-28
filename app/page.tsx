@@ -1,0 +1,550 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+
+type Answers = Record<string, string>;
+
+const tasks = [
+  { id: "image", label: "影像偵察", short: "影像", fragment: "影像座標", icon: "◉" },
+  { id: "heritage", label: "文化資產", short: "資產", fragment: "時間膠囊", icon: "◇" },
+  { id: "tools", label: "考古工具", short: "工具", fragment: "調查流程", icon: "⌁" },
+  { id: "rov", label: "ROV任務", short: "ROV", fragment: "海底定位", icon: "⊕" },
+  { id: "morse", label: "電報解密", short: "電報", fragment: "緊急情報", icon: "•••" },
+  { id: "artifact", label: "文物鑑識", short: "文物", fragment: "文物證據", icon: "⬡" },
+] as const;
+
+const tabs = [
+  { id: "briefing", label: "任務簡報", short: "簡報" },
+  ...tasks,
+  { id: "final", label: "最終檔案", short: "結案" },
+];
+
+const shipCards = [
+  ["博卡喇汽輪", "1892年｜澎湖姑婆嶼｜颱風觸礁", "絲綢、茶葉、硬幣、乘客生活用品"],
+  ["山藤丸號", "二戰時期｜澎湖海域｜運輸途中觸礁", "船體零件、餐具、軍用品"],
+  ["綠島一號", "19世紀中葉｜綠島外海｜原因仍在研究", "錢幣、法國酒瓶、中西陶瓷、橄欖種子"],
+  ["廣丙艦", "清末1895年｜澎湖海域｜暴風雨撞上暗礁", "銅製品、砲彈、日式青花瓷片、白釉瓷盤"],
+];
+
+function Field({
+  label,
+  value,
+  onChange,
+  placeholder,
+  multiline = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  multiline?: boolean;
+}) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      {multiline ? (
+        <textarea value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={3} />
+      ) : (
+        <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+      )}
+    </label>
+  );
+}
+
+function Choice({
+  value,
+  answer,
+  options,
+  onChange,
+}: {
+  value: string;
+  answer: string;
+  options: string[];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="choice-grid">
+      {options.map((option) => (
+        <button
+          type="button"
+          key={option}
+          className={`choice ${value === option ? "selected" : ""}`}
+          onClick={() => onChange(option)}
+          aria-pressed={value === option}
+        >
+          <span className="choice-dot" />
+          {option}
+          {value === option && answer === option ? <span className="choice-check">✓</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export default function Home() {
+  const [active, setActive] = useState("briefing");
+  const [answers, setAnswers] = useState<Answers>({});
+  const [completed, setCompleted] = useState<string[]>([]);
+  const [message, setMessage] = useState("");
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("deep-sea-learning-state");
+    if (saved) {
+      try {
+        const data = JSON.parse(saved);
+        setAnswers(data.answers ?? {});
+        setCompleted(data.completed ?? []);
+      } catch {
+        localStorage.removeItem("deep-sea-learning-state");
+      }
+    }
+    const hash = window.location.hash.replace("#", "");
+    if (tabs.some((tab) => tab.id === hash)) setActive(hash);
+    setLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!loaded) return;
+    localStorage.setItem("deep-sea-learning-state", JSON.stringify({ answers, completed }));
+  }, [answers, completed, loaded]);
+
+  const update = (key: string, value: string) => {
+    setAnswers((current) => ({ ...current, [key]: value }));
+    setMessage("");
+  };
+
+  const navigate = (id: string) => {
+    setActive(id);
+    window.location.hash = id;
+    setMessage("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const currentTask = tasks.find((task) => task.id === active);
+  const progress = Math.round((completed.length / tasks.length) * 100);
+
+  const validation = useMemo<Record<string, { ok: boolean; hint: string }>>(
+    () => ({
+      image: {
+        ok:
+          (answers.imageObservation?.trim().length ?? 0) >= 6 &&
+          (answers.imageInference?.trim().length ?? 0) >= 6 &&
+          answers.imageEvidence === "遺物的位置與相對關係",
+        hint: "請完成觀察、推測，並找出影像能直接提供的證據。",
+      },
+      heritage: {
+        ok:
+          answers.heritageDefinition === "船體、遺物、所在位置與周圍環境" &&
+          (answers.heritageCapsule?.trim().length ?? 0) >= 8,
+        hint: "水下文化資產不只有物件，還包括它所在的位置與環境。",
+      },
+      tools: {
+        ok:
+          answers.toolsRov === "進入人員不易到達的水域並傳回影像" &&
+          answers.toolsFlow === "文獻研究 → 定位搜索 → 影像記錄 → 保存監測",
+        hint: "想想考古人員會先找歷史資料，還是先把文物撈起來？",
+      },
+      rov: {
+        ok:
+          (answers.rovCode?.trim().length ?? 0) >= 1 &&
+          (answers.rovArtifact?.trim().length ?? 0) >= 2 &&
+          answers.rovSafety === "保持距離、拍攝記錄、不碰撞遺物",
+        hint: "完成現場紀錄，並選擇不擾動遺址的操作方式。",
+      },
+      morse: {
+        ok:
+          answers.morseSos?.trim().toUpperCase() === "SOS" &&
+          answers.morseSinking?.trim().toUpperCase() === "SINKING" &&
+          answers.morseMeaning === "船隻正在下沉並發出求救",
+        hint: "請對照摩斯密碼表：三短、三長、三短代表什麼？",
+      },
+      artifact: {
+        ok:
+          answers.artifactShip === "廣丙艦" &&
+          answers.artifactAction === "原地拍照、記錄位置並通報主管機關",
+        hint: "砲彈與日式青花瓷片指向哪艘船？發現遺物時應先做什麼？",
+      },
+    }),
+    [answers],
+  );
+
+  const finishTask = () => {
+    if (!currentTask) return;
+    const result = validation[currentTask.id];
+    if (!result.ok) {
+      setMessage(`還差一點：${result.hint}`);
+      return;
+    }
+    setCompleted((current) => (current.includes(currentTask.id) ? current : [...current, currentTask.id]));
+    setMessage(`任務完成！你們取得「${currentTask.fragment}」檔案碎片。`);
+  };
+
+  const downloadPage = (taskId: string) => {
+    const task = tasks.find((item) => item.id === taskId);
+    if (!task) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = 1600;
+    canvas.height = 1100;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const gradient = ctx.createLinearGradient(0, 0, 1600, 1100);
+    gradient.addColorStop(0, "#062b3d");
+    gradient.addColorStop(1, "#0b6170");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 1600, 1100);
+    ctx.fillStyle = "rgba(255,255,255,.07)";
+    for (let i = 0; i < 18; i += 1) {
+      ctx.beginPath();
+      ctx.arc(90 + ((i * 173) % 1450), 90 + ((i * 257) % 930), 12 + (i % 4) * 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#f7fbf4";
+    ctx.roundRect(90, 80, 1420, 940, 34);
+    ctx.fill();
+    ctx.fillStyle = "#0b5262";
+    ctx.font = "700 34px sans-serif";
+    ctx.fillText("潛進海洋｜海底檔案解密行動", 145, 150);
+    ctx.fillStyle = "#082f3d";
+    ctx.font = "800 66px sans-serif";
+    ctx.fillText(task.label, 145, 240);
+    ctx.fillStyle = "#5b7077";
+    ctx.font = "30px sans-serif";
+    ctx.fillText(`組別：${answers.teamName || "未填"}　成員：${answers.members || "未填"}`, 145, 300);
+    ctx.strokeStyle = "#d8e8e4";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(145, 338);
+    ctx.lineTo(1455, 338);
+    ctx.stroke();
+
+    const entries = Object.entries(answers)
+      .filter(([key, value]) => key.toLowerCase().startsWith(taskId) && value.trim())
+      .map(([, value]) => value);
+    ctx.fillStyle = "#082f3d";
+    ctx.font = "700 32px sans-serif";
+    ctx.fillText("本頁任務紀錄", 145, 400);
+    ctx.font = "29px sans-serif";
+    let y = 455;
+    entries.forEach((entry, index) => {
+      y = drawWrappedText(ctx, `${index + 1}. ${entry}`, 160, y, 1200, 44);
+      y += 20;
+    });
+
+    ctx.fillStyle = "#e5f2c7";
+    ctx.roundRect(145, 800, 1310, 145, 24);
+    ctx.fill();
+    ctx.fillStyle = "#315a42";
+    ctx.font = "700 28px sans-serif";
+    ctx.fillText("任務完成｜收集到檔案碎片", 195, 854);
+    ctx.fillStyle = "#173f35";
+    ctx.font = "900 48px sans-serif";
+    ctx.fillText(`「${task.fragment}」`, 195, 916);
+    ctx.fillStyle = "#78908b";
+    ctx.font = "24px sans-serif";
+    ctx.fillText(new Date().toLocaleString("zh-TW"), 1180, 980);
+
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `${answers.teamName || "小組"}_${task.short}任務_檔案碎片.png`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }, "image/png");
+  };
+
+  const reset = () => {
+    if (!window.confirm("確定清除這台裝置上的所有作答與碎片嗎？")) return;
+    setAnswers({});
+    setCompleted([]);
+    setActive("briefing");
+    window.location.hash = "briefing";
+  };
+
+  return (
+    <main>
+      <header className="topbar">
+        <div className="brand">
+          <span className="sonar-mark"><i /></span>
+          <div>
+            <strong>潛進海洋</strong>
+            <span>海底檔案解密行動</span>
+          </div>
+        </div>
+        <div className="progress-wrap" aria-label={`任務進度 ${progress}%`}>
+          <span>{completed.length} / {tasks.length} 枚碎片</span>
+          <div className="progress-track"><i style={{ width: `${progress}%` }} /></div>
+        </div>
+      </header>
+
+      <nav className="tabs" aria-label="學習任務分頁">
+        {tabs.map((tab, index) => {
+          const done = completed.includes(tab.id);
+          return (
+            <button
+              key={tab.id}
+              onClick={() => navigate(tab.id)}
+              className={`${active === tab.id ? "active" : ""} ${done ? "done" : ""}`}
+            >
+              <span className="tab-number">{done ? "✓" : index}</span>
+              <span className="tab-wide">{tab.label}</span>
+              <span className="tab-short">{tab.short}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      <section className="page-shell">
+        <aside className="mission-rail">
+          <p className="eyebrow">調查隊資料</p>
+          <Field label="小組名稱" value={answers.teamName ?? ""} onChange={(v) => update("teamName", v)} placeholder="例如：藍鯨隊" />
+          <Field label="三位成員" value={answers.members ?? ""} onChange={(v) => update("members", v)} placeholder="以頓號分隔姓名" />
+          <div className="fragment-case">
+            <p>檔案碎片盒</p>
+            <div className="fragment-grid">
+              {tasks.map((task) => (
+                <button
+                  key={task.id}
+                  className={completed.includes(task.id) ? "found" : ""}
+                  onClick={() => navigate(task.id)}
+                  title={completed.includes(task.id) ? task.fragment : "尚未取得"}
+                >
+                  <span>{completed.includes(task.id) ? task.icon : "?"}</span>
+                  <small>{completed.includes(task.id) ? task.fragment : "待調查"}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+          <button className="text-button" onClick={reset}>清除本機進度</button>
+        </aside>
+
+        <article className="mission-card">
+          {active === "briefing" && (
+            <>
+              <div className="hero">
+                <img src="/underwater-heritage.png" alt="ROV與水下考古人員調查沉船遺址" />
+                <div className="hero-overlay">
+                  <span className="kicker">12位學生 · 4組調查隊 · 6項任務</span>
+                  <h1>沉沒的時間膠囊<br />等待你們解密</h1>
+                  <p>運用影像、ROV、摩斯電報與文物證據，重建臺灣海域的沉船檔案。</p>
+                </div>
+              </div>
+              <div className="brief-grid">
+                <section>
+                  <p className="eyebrow">任務目標</p>
+                  <h2>你們不是尋寶者，<br />而是遺址調查員。</h2>
+                  <p>每完成一個分頁並通過檢核，就能取得一枚檔案碎片。完成後下載該頁成果圖，上傳至班級Padlet保存調查紀錄。</p>
+                </section>
+                <ol className="steps">
+                  <li><b>01</b><span><strong>填寫調查隊資料</strong>輸入小組與三位成員姓名。</span></li>
+                  <li><b>02</b><span><strong>依序完成六頁任務</strong>答錯可以查看提示後再挑戰。</span></li>
+                  <li><b>03</b><span><strong>下載每頁成果PNG</strong>檔案含小組、答案與所得碎片。</span></li>
+                  <li><b>04</b><span><strong>上傳班級Padlet</strong>最後集齊碎片完成沉船結案。</span></li>
+                </ol>
+              </div>
+              <button className="primary large" onClick={() => navigate("image")}>開始第一項任務 <span>→</span></button>
+            </>
+          )}
+
+          {active === "image" && (
+            <TaskLayout number="01" title="水下影像偵察" subtitle="先分辨「看見的證據」與「推測的故事」" image="/underwater-heritage.png">
+              <div className="prompt-box"><b>觀察提示</b>船體、遺物及它們在海床上的位置，都可能是重要證據。</div>
+              <Field label="你直接觀察到哪些物件？" value={answers.imageObservation ?? ""} onChange={(v) => update("imageObservation", v)} multiline placeholder="只寫影像中確實看得到的內容" />
+              <Field label="根據影像，你推測這艘船可能從事什麼活動？" value={answers.imageInference ?? ""} onChange={(v) => update("imageInference", v)} multiline placeholder="寫下推測，並說明理由" />
+              <Question title="哪一項是影像可以直接提供的證據？">
+                <Choice value={answers.imageEvidence ?? ""} answer="遺物的位置與相對關係" options={["船員當時的心情", "遺物的位置與相對關係", "船長的姓名"]} onChange={(v) => update("imageEvidence", v)} />
+              </Question>
+            </TaskLayout>
+          )}
+
+          {active === "heritage" && (
+            <TaskLayout number="02" title="沉沒的時間膠囊" subtitle="認識什麼是水下文化資產" image="/preservation-compare.png">
+              <Question title="水下文化資產應該包含哪些資訊？">
+                <Choice value={answers.heritageDefinition ?? ""} answer="船體、遺物、所在位置與周圍環境" options={["只有完整漂亮的古物", "船體、遺物、所在位置與周圍環境", "海底所有自然礁石"]} onChange={(v) => update("heritageDefinition", v)} />
+              </Question>
+              <Field label="為什麼沉船被稱為「沉沒的時間膠囊」？" value={answers.heritageCapsule ?? ""} onChange={(v) => update("heritageCapsule", v)} multiline placeholder="想想船體、貨物與生活用品能告訴我們什麼" />
+            </TaskLayout>
+          )}
+
+          {active === "tools" && (
+            <TaskLayout number="03" title="水下考古工具箱" subtitle="工具的價值，在於幫助我們完整記錄" image="/rov-team.png">
+              <Question title="ROV最適合協助哪一項工作？">
+                <Choice value={answers.toolsRov ?? ""} answer="進入人員不易到達的水域並傳回影像" options={["把所有文物撈回岸上", "進入人員不易到達的水域並傳回影像", "自動判定文物價格"]} onChange={(v) => update("toolsRov", v)} />
+              </Question>
+              <Question title="選出正確的水下考古流程">
+                <Choice value={answers.toolsFlow ?? ""} answer="文獻研究 → 定位搜索 → 影像記錄 → 保存監測" options={["打撈文物 → 拍賣 → 公開座標", "文獻研究 → 定位搜索 → 影像記錄 → 保存監測", "潛入水中 → 移動遺物 → 猜測年代"]} onChange={(v) => update("toolsFlow", v)} />
+              </Question>
+            </TaskLayout>
+          )}
+
+          {active === "rov" && (
+            <TaskLayout number="04" title="ROV海底定位" subtitle="三人輪流：操作、觀測、纜線與紀錄" image="/rov-team.png">
+              <div className="role-strip"><span>操作員</span><i>→</i><span>影像觀測員</span><i>→</i><span>安全紀錄員</span></div>
+              <Field label="ROV找到的沉船編號或色碼" value={answers.rovCode ?? ""} onChange={(v) => update("rovCode", v)} placeholder="依現場水池任務填寫" />
+              <Field label="從影像中辨識到的遺物" value={answers.rovArtifact ?? ""} onChange={(v) => update("rovArtifact", v)} placeholder="例如：陶瓷、硬幣、船體零件" />
+              <Question title="靠近遺址時，正確的操作方式是？">
+                <Choice value={answers.rovSafety ?? ""} answer="保持距離、拍攝記錄、不碰撞遺物" options={["快速撞開泥沙找線索", "保持距離、拍攝記錄、不碰撞遺物", "用纜線勾起文物"]} onChange={(v) => update("rovSafety", v)} />
+              </Question>
+            </TaskLayout>
+          )}
+
+          {active === "morse" && (
+            <TaskLayout number="05" title="大清電報局解密" subtitle="破損電報中藏著沉船的最後情報">
+              <div className="morse-tape">
+                <span>INTERCEPTED MESSAGE</span>
+                <b>... --- ...</b>
+                <b>... .. -. -.- .. -. --.</b>
+              </div>
+              <div className="two-columns">
+                <Field label="... --- ... 解碼" value={answers.morseSos ?? ""} onChange={(v) => update("morseSos", v)} placeholder="3個英文字母" />
+                <Field label="... .. -. -.- .. -. --. 解碼" value={answers.morseSinking ?? ""} onChange={(v) => update("morseSinking", v)} placeholder="7個英文字母" />
+              </div>
+              <Question title="整段訊息表示什麼狀況？">
+                <Choice value={answers.morseMeaning ?? ""} answer="船隻正在下沉並發出求救" options={["船隻正在下沉並發出求救", "船隻已平安抵達港口", "船員發現一座新島嶼"]} onChange={(v) => update("morseMeaning", v)} />
+              </Question>
+            </TaskLayout>
+          )}
+
+          {active === "artifact" && (
+            <TaskLayout number="06" title="文物鑑識與保存" subtitle="文物的價值來自它與遺址的關係" image="/artifact-board.png">
+              <div className="evidence-card">
+                <span>未知沉船證物袋</span>
+                <p>銅製品　／　砲彈　／　日式青花瓷片　／　白釉瓷盤</p>
+              </div>
+              <Question title="這組證物最可能來自哪艘沉船？">
+                <Choice value={answers.artifactShip ?? ""} answer="廣丙艦" options={["綠島一號", "博卡喇汽輪", "廣丙艦", "山藤丸號"]} onChange={(v) => update("artifactShip", v)} />
+              </Question>
+              <Question title="發現疑似水下文物時，應採取什麼行動？">
+                <Choice value={answers.artifactAction ?? ""} answer="原地拍照、記錄位置並通報主管機關" options={["帶回家保存", "公開精確座標邀請大家參觀", "原地拍照、記錄位置並通報主管機關"]} onChange={(v) => update("artifactAction", v)} />
+              </Question>
+            </TaskLayout>
+          )}
+
+          {currentTask && (
+            <div className="task-footer">
+              <div className={`feedback ${message.includes("完成") ? "success" : ""}`}>{message || "完成所有題目後，進行任務檢核。"}</div>
+              <div className="task-actions">
+                <button className="secondary" onClick={finishTask}>{completed.includes(currentTask.id) ? "再次檢核" : "檢核並取得碎片"}</button>
+                <button className="primary" disabled={!completed.includes(currentTask.id)} onClick={() => downloadPage(currentTask.id)}>下載本頁成果 PNG</button>
+                <a className="padlet-link" href="https://padlet.com/" target="_blank" rel="noreferrer">前往 Padlet ↗</a>
+              </div>
+            </div>
+          )}
+
+          {active === "final" && (
+            <FinalPage completed={completed} answers={answers} update={update} downloadPage={downloadPage} navigate={navigate} />
+          )}
+        </article>
+      </section>
+    </main>
+  );
+}
+
+function Question({ title, children }: { title: string; children: React.ReactNode }) {
+  return <section className="question"><h3>{title}</h3>{children}</section>;
+}
+
+function TaskLayout({
+  number,
+  title,
+  subtitle,
+  image,
+  children,
+}: {
+  number: string;
+  title: string;
+  subtitle: string;
+  image?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <>
+      <div className="task-heading">
+        <span>{number}</span>
+        <div><p className="eyebrow">學習任務</p><h1>{title}</h1><p>{subtitle}</p></div>
+      </div>
+      {image ? <img className="task-image" src={image} alt="" /> : null}
+      <div className="task-content">{children}</div>
+    </>
+  );
+}
+
+function FinalPage({
+  completed,
+  answers,
+  update,
+  downloadPage,
+  navigate,
+}: {
+  completed: string[];
+  answers: Answers;
+  update: (key: string, value: string) => void;
+  downloadPage: (id: string) => void;
+  navigate: (id: string) => void;
+}) {
+  const allDone = completed.length === tasks.length;
+  const finalCorrect =
+    answers.finalShip === "博卡喇汽輪" &&
+    (answers.finalEvidence?.trim().length ?? 0) >= 10 &&
+    (answers.finalPledge?.trim().length ?? 0) >= 8;
+
+  return (
+    <>
+      <div className="final-hero">
+        <p className="eyebrow">FINAL ARCHIVE</p>
+        <h1>{allDone ? "六枚碎片已歸檔" : "檔案仍不完整"}</h1>
+        <p>{allDone ? "運用全部證據，完成最後一份沉船身分報告。" : `還缺 ${tasks.length - completed.length} 枚碎片，返回未完成的分頁繼續調查。`}</p>
+        <div className="final-fragments">
+          {tasks.map((task) => <span key={task.id} className={completed.includes(task.id) ? "lit" : ""}>{completed.includes(task.id) ? task.icon : "?"}<small>{task.fragment}</small></span>)}
+        </div>
+      </div>
+      {!allDone ? (
+        <div className="locked-panel">
+          <span>⌁</span><h2>最終檔案已上鎖</h2><p>每一枚碎片都代表一種證據，不能跳過。</p>
+          <button className="primary" onClick={() => navigate(tasks.find((task) => !completed.includes(task.id))?.id ?? "image")}>前往未完成任務</button>
+        </div>
+      ) : (
+        <div className="task-content">
+          <div className="case-clue"><b>結案線索</b><p>1892年、澎湖姑婆嶼海域、颱風觸礁、絲綢、茶葉、硬幣與乘客生活用品。</p></div>
+          <Question title="這些線索指向哪艘沉船？">
+            <Choice value={answers.finalShip ?? ""} answer="博卡喇汽輪" options={shipCards.map((card) => card[0])} onChange={(v) => update("finalShip", v)} />
+          </Question>
+          <Field label="列出至少三項支持判斷的證據" value={answers.finalEvidence ?? ""} onChange={(v) => update("finalEvidence", v)} multiline />
+          <Field label="寫下你們的水下文化資產守護承諾" value={answers.finalPledge ?? ""} onChange={(v) => update("finalPledge", v)} multiline placeholder="我們承諾……" />
+          <div className={`final-status ${finalCorrect ? "success" : ""}`}>{finalCorrect ? "結案成功！你們已成為水下文化資產守護隊。" : "完成船名、三項證據與守護承諾，即可結案。"}</div>
+          <div className="download-list">
+            {tasks.map((task) => <button key={task.id} onClick={() => downloadPage(task.id)}>下載「{task.fragment}」成果</button>)}
+          </div>
+          <a className="primary inline-link" href="https://padlet.com/" target="_blank" rel="noreferrer">帶著六份成果前往 Padlet ↗</a>
+        </div>
+      )}
+    </>
+  );
+}
+
+function drawWrappedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  lineHeight: number,
+) {
+  const chars = Array.from(text);
+  let line = "";
+  let currentY = y;
+  chars.forEach((char) => {
+    const test = line + char;
+    if (ctx.measureText(test).width > maxWidth && line) {
+      ctx.fillText(line, x, currentY);
+      line = char;
+      currentY += lineHeight;
+    } else {
+      line = test;
+    }
+  });
+  if (line) ctx.fillText(line, x, currentY);
+  return currentY + lineHeight;
+}
