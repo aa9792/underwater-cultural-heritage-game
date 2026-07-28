@@ -1,22 +1,22 @@
 @import "tailwindcss";
 
 :root {
-  --ink: #062f3d;
-  --teal: #0d6673;
-  --deep: #052837;
-  --sea: #2ca7a1;
-  --foam: #eef7f2;
-  --lime: #dcecb4;
-  --sand: #f0b976;
-  --line: #cddfdb;
-  --muted: #647b80;
+  --ink: #102f55;
+  --teal: #155ea9;
+  --deep: #082b59;
+  --sea: #2e82d2;
+  --foam: #f1f7ff;
+  --lime: #ffdc52;
+  --sand: #f5ba3c;
+  --line: #c7d8ef;
+  --muted: #60758e;
 }
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body {
   margin: 0;
-  background: #e8f1ed;
+  background: #eaf2ff;
   color: var(--ink);
   font-family: "Noto Sans TC", "Microsoft JhengHei", Arial, sans-serif;
 }
@@ -522,6 +522,72 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .teacher-login form > div { margin: 9px 0; color: #ffd6aa; font-size: 13px; }
 .teacher-login form > button { width: 100%; min-height: 50px; margin-top: 8px; border: 0; border-radius: 9px; background: var(--lime); color: #284b37; cursor: pointer; font-weight: 900; }
 .teacher-login a { display: block; margin-top: 18px; color: #c0d8d4; text-align: center; font-size: 13px; }
+
+/* Yellow and ocean-blue learning palette */
+.topbar { background: #082b59; }
+.brand div > span, .progress-wrap, .sound-toggle { color: #c8dcf4; }
+.sound-toggle { border-color: #487db5; background: #123d70; }
+.sound-toggle:hover { border-color: #77a9dc; background: #184e86; }
+.sound-toggle span { background: #24568c; }
+.sound-toggle.playing { color: #ffdc52; border-color: #ffcf32; }
+.sound-toggle.playing span { background: #8a6b0e; color: white; }
+.progress-track { background: #1b4b7e; }
+.sound-gate { background: radial-gradient(circle at 50% 38%, rgba(52, 134, 218, .35), transparent 36%), rgba(5, 28, 62, .94); }
+.sound-gate-card { border-color: #477db8; background: linear-gradient(145deg, #124d8b, #082b59); }
+.sound-gate-card .primary, .route-locked .primary, .teacher-login form > button { color: #3b3000; }
+.tabs { background: #f7faff; border-color: #c4d7ef; }
+.tabs button { color: #617792; }
+.tabs button:hover { color: #155ea9; background: #edf5ff; }
+.tabs button.active { color: #082b59; border-bottom-color: #2e82d2; background: #e7f1ff; }
+.tabs button.done .tab-number { background: #ffdc52; color: #3a3105; }
+.tabs button.locked .tab-number { background: #dce6f3; color: #667990; }
+.mission-rail, .mission-card { background: #f9fbff; border-color: #c7d8ef; box-shadow: 0 12px 35px rgba(25, 73, 130, .08); }
+.field > span, .fragment-case > p { color: #345a83; }
+.field input, .field textarea, .field select { border-color: #b9cee8; }
+.fragment-grid button { border-color: #b8cce4; background: #edf4fd; color: #8ba0b8; }
+.fragment-grid button.found { background: #fff2a8; border-color: #e0b823; color: #4b3e00; }
+.rotation-now { background: #e9f2fd; border-color: #bfd4ed; }
+.rotation-now small, .rotation-now span { color: #647c98; }
+.rotation-now.rov-turn { background: #fff1a8; border-color: #e2bd29; }
+.rotation-now.rov-turn strong, .rotation-now.rov-turn span { color: #504100; }
+.record-board-button { border-color: #dfb825; background: #fff2a8; color: #4c3e00; }
+.record-board-button span { color: #806600; }
+.rotation-table .table-head { background: #082b59; }
+.table-row b { color: #155ea9; background: #edf5ff; }
+.table-row .rov-cell { background: #ffdc52; color: #463900; }
+.prompt-box, .case-clue { border-left-color: #f5ba3c; background: #fff7d9; color: #6c5712; }
+.prompt-box b, .case-clue b { color: #6b5000; }
+.choice { border-color: #bfd2e9; color: #345b82; }
+.choice:hover { border-color: #2e82d2; background: #edf5ff; }
+.choice.selected { border-color: #2e82d2; background: #e4f0ff; }
+.choice.selected .choice-dot { border-color: #155ea9; }
+.choice-check { color: #155ea9; }
+.decoder-intro { border-color: #2e82d2; background: linear-gradient(120deg, #082b59, #155ea9); }
+.viewer-tools button { border-color: #155ea9; color: #155ea9; }
+.hint-console { border-color: #bdd1e9; background: #edf5ff; }
+.hint-buttons button.unlocked { border-color: #e2bd29; background: #ffdc52; color: #493b00; }
+.hint-messages { background: #082b59; }
+.memory-card.matched .memory-card-back, .memory-status.complete { border-color: #dfb825; background: #fff4b8; color: #544300; }
+.task-footer { background: #edf4fd; border-color: #c7d8ef; }
+.feedback.success { color: #155ea9; }
+.next-mission-panel { border-color: #dfb825; background: linear-gradient(105deg, #fff0a0, #fff9d9); }
+.next-mission-panel div span, .next-mission-panel div strong { color: #5a4800; }
+.next-mission { background: #155ea9; }
+.route-locked { background: radial-gradient(circle at 80% 20%, #1d66ae, #082b59 58%); }
+.record-board, .teacher-dashboard { background: #edf4fd; }
+.record-board > header { background: linear-gradient(120deg, #082b59, #155ea9); }
+.record-progress { background: #d8e5f4; }
+.record-progress i { background: linear-gradient(90deg, #f0bd24, #ffdc52); }
+.record-note { border-left-color: #dfb825; background: #fff4b8; color: #5b4800; }
+.record-stamps button.current { border-color: #2e82d2; background: #e7f2ff; color: #155ea9; }
+.record-stamps button.done { border-color: #dfb825; background: #fff7cc; color: #5a4800; }
+.record-stamps button em { border-color: #c99e08; color: #8b6c00; }
+.teacher-dashboard header > b { background: #fff2a8; color: #5c4900; }
+.teacher-groups > section { border-color: #bfd1e8; }
+.teacher-route div.done { background: #fff0a5; color: #5a4700; }
+.teacher-route div.current { outline-color: #2e82d2; background: #e5f1ff; color: #155ea9; }
+.teacher-login { background: radial-gradient(circle at 20% 15%, #1d66ae, #082b59 58%); }
+.teacher-login form { border-color: rgba(255,255,255,.22); background: rgba(5, 35, 75, .94); }
 .rov-locked { min-height: 680px; display: grid; grid-template-columns: 1.05fr .95fr; align-items: center; background: #f4f8f6; }
 .rov-locked img { width: 100%; height: 100%; min-height: 680px; object-fit: cover; filter: saturate(.55) brightness(.72); }
 .rov-locked img.rov-map { object-fit: contain; background: #083a50; filter: saturate(.7) brightness(.62); }
