@@ -267,14 +267,14 @@ export default function Home() {
   };
 
   useEffect(() => {
-    const saved = localStorage.getItem("deep-sea-learning-state-v3");
+    const saved = localStorage.getItem("deep-sea-learning-state-v4");
     if (saved) {
       try {
         const data = JSON.parse(saved);
         setAnswers(data.answers ?? {});
         setCompleted(data.completed ?? []);
       } catch {
-        localStorage.removeItem("deep-sea-learning-state-v3");
+        localStorage.removeItem("deep-sea-learning-state-v4");
       }
     }
     const hash = window.location.hash.replace("#", "");
@@ -284,7 +284,7 @@ export default function Home() {
 
   useEffect(() => {
     if (!loaded) return;
-    localStorage.setItem("deep-sea-learning-state-v3", JSON.stringify({ answers, completed }));
+    localStorage.setItem("deep-sea-learning-state-v4", JSON.stringify({ answers, completed }));
   }, [answers, completed, loaded]);
 
   useEffect(() => {
@@ -362,9 +362,12 @@ export default function Home() {
       },
       heritage: {
         ok:
-          answers.heritageDefinition === "船體、遺物、所在位置與周圍環境" &&
-          (answers.heritageCapsule?.trim().length ?? 0) >= 8,
-        hint: "水下文化資產不只有物件，還包括它所在的位置與環境。",
+          answers.heritageYear === "1901年" &&
+          answers.heritagePlace === "馬祖東引海域" &&
+          answers.heritageCause === "濃霧造成視線不良，船隻因此觸礁" &&
+          answers.heritageFinds === "船體零件與約800噸不明貨物" &&
+          answers.heritageMeaning === "促成英國在東引建造燈塔，提升航海安全",
+        hint: "至少有一項重要訊息擷取錯誤。答案都藏在故事裡，請回到相對應的故事段落再讀一次。",
       },
       tools: {
         ok:
@@ -709,11 +712,43 @@ export default function Home() {
           )}
 
           {active === "heritage" && (
-            <TaskLayout number="02" title="沉沒的時間膠囊" subtitle="認識什麼是水下文化資產" image="/preservation-compare.png">
-              <Question title="水下文化資產應該包含哪些資訊？">
-                <Choice value={answers.heritageDefinition ?? ""} answer="船體、遺物、所在位置與周圍環境" options={["只有完整漂亮的古物", "船體、遺物、所在位置與周圍環境", "海底所有自然礁石"]} onChange={(v) => update("heritageDefinition", v)} />
+            <TaskLayout number="02" title="沉沒的時間膠囊" subtitle="閱讀蘇布倫號的故事，擷取沉船檔案中的重要訊息">
+              <div className="story-file">
+                <div className="story-file-head">
+                  <div><span>ARCHIVE STORY</span><b>沉船故事檔案 S-1901</b></div>
+                  <i>閱讀後完成5道訊息鎖</i>
+                </div>
+                <article>
+                  <p className="story-lead">濃霧中的蘇布倫號</p>
+                  <p><span className="drop-cap">1</span><b>1901年</b>，一艘名為「蘇布倫號」的船航行到<b>馬祖東引海域</b>。海面漸漸被濃霧包圍，原本清楚的海岸與礁石變得難以辨認。</p>
+                  <p><span className="drop-cap">2</span>濃霧造成<b>視線不良</b>，船員很難看清前方航路。蘇布倫號最後<b>撞上礁石並沉沒</b>，船上的航程就此停在東引海域。</p>
+                  <p><span className="drop-cap">3</span>多年後，人們調查這處沉船遺址，記錄到<b>船體零件</b>，以及船上約<b>800噸身分不明的貨物</b>。這些貨物究竟是什麼，仍需要更多研究才能回答。</p>
+                  <p><span className="drop-cap">4</span>蘇布倫號留下的影響不只是一艘沉船。為了改善船隻在這片海域航行的安全，<b>英國後來在東引建造燈塔</b>。燈塔能在能見度不佳時提供航行指引，也使這場事故成為人們重視<b>航海安全</b>的重要提醒。</p>
+                </article>
+                <div className="story-source-note">本故事依課程資料中的蘇布倫號沉船線索改寫；粗體文字不一定都是答案，請依題意判讀。</div>
+              </div>
+
+              <div className="reading-mission">
+                <span>訊息擷取任務</span>
+                <h3>從故事中找出正確資料，解除五道檔案鎖</h3>
+                <p>每一題的正確選項都能在故事原文找到。五題全部正確才能取得碎片。</p>
+              </div>
+
+              <Question title="檔案鎖 01｜蘇布倫號在哪一年發生沉船事故？">
+                <Choice value={answers.heritageYear ?? ""} answer="1901年" options={["1892年", "1895年", "1901年", "1942年"]} onChange={(v) => update("heritageYear", v)} />
               </Question>
-              <Field label="為什麼沉船被稱為「沉沒的時間膠囊」？" value={answers.heritageCapsule ?? ""} onChange={(v) => update("heritageCapsule", v)} multiline placeholder="想想船體、貨物與生活用品能告訴我們什麼" />
+              <Question title="檔案鎖 02｜蘇布倫號沉沒在哪一處海域？">
+                <Choice value={answers.heritagePlace ?? ""} answer="馬祖東引海域" options={["綠島外海", "澎湖姑婆嶼海域", "馬祖東引海域", "臺灣西南海域"]} onChange={(v) => update("heritagePlace", v)} />
+              </Question>
+              <Question title="檔案鎖 03｜故事指出沉船事故的主要原因是什麼？">
+                <Choice value={answers.heritageCause ?? ""} answer="濃霧造成視線不良，船隻因此觸礁" options={["颱風使船隻失去動力", "濃霧造成視線不良，船隻因此觸礁", "戰爭攻擊造成船體破裂", "船上貨物突然起火"]} onChange={(v) => update("heritageCause", v)} />
+              </Question>
+              <Question title="檔案鎖 04｜調查人員在沉船資料中記錄到什麼？">
+                <Choice value={answers.heritageFinds ?? ""} answer="船體零件與約800噸不明貨物" options={["絲綢、茶葉與乘客用品", "陶器、瓷器與磚瓦", "船體零件與約800噸不明貨物", "砲彈與日式青花瓷片"]} onChange={(v) => update("heritageFinds", v)} />
+              </Question>
+              <Question title="檔案鎖 05｜蘇布倫號的事故後來帶來什麼重要影響？">
+                <Choice value={answers.heritageMeaning ?? ""} answer="促成英國在東引建造燈塔，提升航海安全" options={["促成英國在東引建造燈塔，提升航海安全", "使東引停止所有船隻航行", "讓沉船貨物立刻被全部打撈", "證明沉船只是沒有價值的廢棄物"]} onChange={(v) => update("heritageMeaning", v)} />
+              </Question>
             </TaskLayout>
           )}
 
