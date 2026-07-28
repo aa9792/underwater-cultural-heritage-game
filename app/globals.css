@@ -192,6 +192,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .rotation-now span { margin-top: 5px; color: #708487; font-size: 11px; }
 .rotation-now.rov-turn { background: #e5f2c7; border-color: #bdd37f; }
 .rotation-now.rov-turn strong, .rotation-now.rov-turn span { color: #315a42; }
+.record-board-button { width: 100%; margin: 12px 0 4px; padding: 13px 15px; border: 1px solid #8ba94e; border-radius: 11px; background: #edf6d8; color: #315a42; cursor: pointer; text-align: left; }
+.record-board-button span, .record-board-button strong { display: block; }
+.record-board-button span { font: 800 9px "Courier New", monospace; letter-spacing: .13em; color: #6e893e; }
+.record-board-button strong { margin-top: 3px; }
+.record-board-button:disabled { opacity: .4; cursor: not-allowed; }
 
 .mission-card {
   background: #fbfdfb;
@@ -451,6 +456,31 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .evidence-card span { color: var(--lime); font-size: 12px; letter-spacing: .14em; }
 .evidence-card p { font-size: 20px; line-height: 1.7; margin-bottom: 0; }
 .task-footer { border-top: 1px solid var(--line); background: #f0f6f3; padding: 20px clamp(25px, 5vw, 64px); }
+.optional-submit { margin-top: 13px; border-top: 1px dashed #b9cac6; padding-top: 11px; }
+.optional-submit summary { width: max-content; max-width: 100%; color: #728684; cursor: pointer; font-size: 12px; font-weight: 800; }
+.optional-submit > div { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.optional-submit .padlet-link { margin-left: 0; }
+.record-board { min-height: 700px; padding: clamp(30px, 6vw, 70px); background: #f7faf8; }
+.record-board > header { padding: 25px; display: flex; align-items: center; justify-content: space-between; gap: 25px; border-radius: 16px 16px 0 0; background: linear-gradient(120deg, #062f3d, #0a5963); color: white; }
+.record-board header span { color: var(--sand); font: 800 10px "Courier New", monospace; letter-spacing: .17em; }
+.record-board header h1 { margin: 6px 0; font-size: clamp(30px, 5vw, 48px); }
+.record-board header p { margin: 0; color: #c4dad7; }
+.record-board header > strong { min-width: 125px; color: var(--lime); font-size: 55px; text-align: center; }
+.record-board header > strong small { display: block; color: #c4dad7; font-size: 13px; }
+.record-progress { height: 10px; overflow: hidden; background: #dce6e2; }
+.record-progress i { display: block; height: 100%; background: linear-gradient(90deg, #85ac48, var(--lime)); transition: width .5s ease; }
+.record-note { margin: 22px 0; padding: 14px 17px; border-left: 4px solid #8cac4d; background: #edf6d8; color: #456035; line-height: 1.7; }
+.record-stamps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.record-stamps button { min-height: 175px; padding: 18px; position: relative; overflow: hidden; border: 1px solid #c3d4d0; border-radius: 14px; background: white; color: #758786; text-align: left; cursor: pointer; }
+.record-stamps button > span { color: #9eb0ac; font: 800 11px "Courier New", monospace; }
+.record-stamps button b, .record-stamps button i { display: block; }
+.record-stamps button b { margin: 18px 0 7px; color: #34575d; font-size: 19px; }
+.record-stamps button i { font-style: normal; font-size: 12px; }
+.record-stamps button.current { border: 2px solid var(--sea); background: #eaf6f2; color: var(--teal); }
+.record-stamps button.done { border: 2px solid #93b54f; background: #f2f8e4; color: #49652f; }
+.record-stamps button:disabled { opacity: .48; cursor: not-allowed; }
+.record-stamps button em { width: 88px; height: 88px; position: absolute; right: -7px; bottom: -10px; display: grid; place-items: center; border: 4px double #789e3e; border-radius: 50%; color: #638632; font-size: 12px; font-style: normal; font-weight: 900; transform: rotate(-12deg); opacity: .78; }
+.record-next { margin-top: 24px; display: flex; justify-content: flex-end; }
 .rov-locked { min-height: 680px; display: grid; grid-template-columns: 1.05fr .95fr; align-items: center; background: #f4f8f6; }
 .rov-locked img { width: 100%; height: 100%; min-height: 680px; object-fit: cover; filter: saturate(.55) brightness(.72); }
 .rov-locked img.rov-map { object-fit: contain; background: #083a50; filter: saturate(.7) brightness(.62); }
@@ -583,6 +613,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .story-file article p:not(.story-lead) { font-size: 17px; line-height: 1.95; }
   .task-actions { display: grid; grid-template-columns: 1fr; }
   .memory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .record-board > header { align-items: flex-start; }
+  .record-stamps { grid-template-columns: 1fr; }
   .padlet-link { margin-left: 0; }
   .next-mission-panel { align-items: stretch; flex-direction: column; }
   .next-mission { justify-content: space-between; white-space: normal; text-align: left; }

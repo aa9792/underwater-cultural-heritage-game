@@ -16,6 +16,7 @@ const tasks = [
 const tabs = [
   { id: "briefing", label: "任務簡報", short: "簡報" },
   ...tasks,
+  { id: "record", label: "小組紀錄板", short: "紀錄板" },
   { id: "final", label: "最終檔案", short: "結案" },
 ];
 
@@ -417,7 +418,8 @@ export default function Home() {
     const orderedTasks = sequence
       .map((id) => tasks.find((task) => task.id === id))
       .filter((task): task is (typeof tasks)[number] => Boolean(task));
-    return [tabs[0], ...orderedTasks, tabs[tabs.length - 1]];
+    const recordTab = tabs.find((tab) => tab.id === "record");
+    return [tabs[0], ...orderedTasks, ...(recordTab ? [recordTab] : []), tabs[tabs.length - 1]];
   }, [selectedGroup]);
   const missionNumber = (taskId: string, fallback: string) => {
     const position = groupTaskSequences[selectedGroup]?.indexOf(taskId) ?? -1;
@@ -669,7 +671,10 @@ export default function Home() {
         {orderedTabs.map((tab, index) => {
           const done = completed.includes(tab.id);
           const isMissionTab = tasks.some((task) => task.id === tab.id);
-          const locked = (isMissionTab && !isTaskUnlocked(tab.id)) || (tab.id === "final" && completed.length < tasks.length);
+          const locked =
+            (isMissionTab && !isTaskUnlocked(tab.id)) ||
+            (tab.id === "record" && !selectedGroup) ||
+            (tab.id === "final" && completed.length < tasks.length);
           return (
             <button
               key={tab.id}
@@ -707,6 +712,10 @@ export default function Home() {
             {currentStation && currentStation !== "rov" ? <span>ROV目前由其他組操作</span> : null}
             {rovAllowed ? <span>本輪只有你們小組可進行ROV</span> : null}
           </div>
+          <button className="record-board-button" disabled={!selectedGroup} onClick={() => navigate("record")}>
+            <span>自動紀錄</span>
+            <strong>查看小組任務紀錄板</strong>
+          </button>
           <div className="fragment-case">
             <p>檔案碎片盒</p>
             <div className="fragment-grid">
@@ -769,8 +778,8 @@ export default function Home() {
                 <ol className="steps">
                   <li><b>01</b><span><strong>填寫調查隊資料</strong>輸入小組與三位成員姓名。</span></li>
                   <li><b>02</b><span><strong>依序完成六頁任務</strong>答錯可以查看提示後再挑戰。</span></li>
-                  <li><b>03</b><span><strong>下載每頁成果PNG</strong>檔案含小組、答案與所得碎片。</span></li>
-                  <li><b>04</b><span><strong>上傳班級Padlet</strong>最後集齊碎片完成沉船結案。</span></li>
+                  <li><b>03</b><span><strong>過關自動蓋章</strong>答對後，完成印記會立即出現在小組紀錄板。</span></li>
+                  <li><b>04</b><span><strong>集齊六枚印記</strong>不必逐頁下載或上傳，即可開啟沉船結案。</span></li>
                 </ol>
               </div>
               <div className="rotation-table-wrap">
@@ -1023,42 +1032,36 @@ export default function Home() {
               <div className={`feedback ${message.includes("完成") ? "success" : ""}`}>{message || "完成所有題目後，進行任務檢核。"}</div>
               <div className="task-actions">
                 <button className="secondary" onClick={finishTask}>{completed.includes(currentTask.id) ? "再次檢核" : "檢核並取得碎片"}</button>
-                <button className="primary" disabled={!completed.includes(currentTask.id)} onClick={() => downloadPage(currentTask.id)}>下載本頁成果 PNG</button>
-                <a
-                  className="padlet-link"
-                  href={
-                    currentTask.id === "image"
-                      ? "https://padlet.com/klpt/breakout-room/6RDZ2ybnGOW7qyej-kr73X52OkPOavM89"
-                      : currentTask.id === "heritage"
-                        ? "https://padlet.com/klpt/breakout-room/nEw64Ow9y9E54aPB-kr73X52OkPOavM89"
-                        : currentTask.id === "tools"
-                          ? "https://padlet.com/klpt/breakout-room/65XOvBYaEaxVqGBQ-kr73X52OkPOavM89"
-                          : currentTask.id === "artifact"
-                            ? "https://padlet.com/klpt/breakout-room/xPdL4gElDldkqpwK-kr73X52OkPOavM89"
-                            : currentTask.id === "morse"
-                              ? "https://padlet.com/klpt/breakout-room/d6AO26JjQmdV2ojL-kr73X52OkPOavM89"
-                              : currentTask.id === "rov"
-                                ? "https://padlet.com/klpt/breakout-room/JZaQvQDV3OOjqnYK-kr73X52OkPOavM89"
-                        : "https://padlet.com/"
-                  }
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {currentTask.id === "image"
-                    ? "上傳影像偵察成果至 Padlet ↗"
-                    : currentTask.id === "heritage"
-                      ? "上傳蘇布倫號故事任務至 Padlet ↗"
-                      : currentTask.id === "tools"
-                        ? "上傳考古工具配對成果至 Padlet ↗"
-                        : currentTask.id === "artifact"
-                          ? "上傳文物鑑識與保存成果至 Padlet ↗"
-                          : currentTask.id === "morse"
-                            ? "上傳電報解密成果至 Padlet ↗"
-                            : currentTask.id === "rov"
-                              ? "上傳ROV海底定位成果至 Padlet ↗"
-                      : "前往 Padlet ↗"}
-                </a>
+                <button className="primary" onClick={() => navigate("record")}>查看自動紀錄板</button>
               </div>
+              <details className="optional-submit">
+                <summary>教師要求時才使用：下載或上傳成果</summary>
+                <div>
+                  <button className="secondary" disabled={!completed.includes(currentTask.id)} onClick={() => downloadPage(currentTask.id)}>下載本頁成果 PNG</button>
+                  <a
+                    className="padlet-link"
+                    href={
+                      currentTask.id === "image"
+                        ? "https://padlet.com/klpt/breakout-room/6RDZ2ybnGOW7qyej-kr73X52OkPOavM89"
+                        : currentTask.id === "heritage"
+                          ? "https://padlet.com/klpt/breakout-room/nEw64Ow9y9E54aPB-kr73X52OkPOavM89"
+                          : currentTask.id === "tools"
+                            ? "https://padlet.com/klpt/breakout-room/65XOvBYaEaxVqGBQ-kr73X52OkPOavM89"
+                            : currentTask.id === "artifact"
+                              ? "https://padlet.com/klpt/breakout-room/xPdL4gElDldkqpwK-kr73X52OkPOavM89"
+                              : currentTask.id === "morse"
+                                ? "https://padlet.com/klpt/breakout-room/d6AO26JjQmdV2ojL-kr73X52OkPOavM89"
+                                : currentTask.id === "rov"
+                                  ? "https://padlet.com/klpt/breakout-room/JZaQvQDV3OOjqnYK-kr73X52OkPOavM89"
+                                  : "https://padlet.com/"
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    前往本關Padlet ↗
+                  </a>
+                </div>
+              </details>
               {completed.includes(currentTask.id) ? (
                 <div className="next-mission-panel">
                   <div>
@@ -1077,12 +1080,86 @@ export default function Home() {
             </div>
           )}
 
+          {active === "record" && (
+            <RecordBoard
+              group={selectedGroup}
+              teamName={answers.teamName ?? ""}
+              members={answers.members ?? ""}
+              completed={completed}
+              navigate={navigate}
+            />
+          )}
+
           {active === "final" && !finalLocked && (
             <FinalPage completed={completed} answers={answers} update={update} downloadPage={downloadPage} navigate={navigate} />
           )}
         </article>
       </section>
     </main>
+  );
+}
+
+function RecordBoard({
+  group,
+  teamName,
+  members,
+  completed,
+  navigate,
+}: {
+  group: string;
+  teamName: string;
+  members: string;
+  completed: string[];
+  navigate: (id: string) => void;
+}) {
+  const sequence = groupTaskSequences[group] ?? [];
+  const currentTaskId = sequence.find((taskId) => !completed.includes(taskId)) ?? "";
+  const completedCount = sequence.filter((taskId) => completed.includes(taskId)).length;
+
+  return (
+    <div className="record-board">
+      <header>
+        <div>
+          <span>TEAM MISSION RECORD</span>
+          <h1>小組任務紀錄板</h1>
+          <p>{group}　{teamName || "尚未填寫小組名稱"}　{members ? `｜${members}` : ""}</p>
+        </div>
+        <strong>{completedCount}<small>／6 完成</small></strong>
+      </header>
+      <div className="record-progress"><i style={{ width: `${Math.round((completedCount / 6) * 100)}%` }} /></div>
+      <p className="record-note">每次通過任務檢核，系統會自動在這裡蓋章，不需要下載或上傳學習單。</p>
+      <div className="record-stamps">
+        {sequence.map((taskId, index) => {
+          const task = tasks.find((item) => item.id === taskId);
+          if (!task) return null;
+          const done = completed.includes(taskId);
+          const current = taskId === currentTaskId;
+          return (
+            <button
+              type="button"
+              key={taskId}
+              className={`${done ? "done" : ""} ${current ? "current" : ""}`}
+              disabled={!done && !current}
+              onClick={() => navigate(taskId)}
+            >
+              <span>{String(index + 1).padStart(2, "0")}</span>
+              <b>{task.label}</b>
+              <i>{done ? "✓ 已完成" : current ? "→ 進行中" : "鎖 尚未開放"}</i>
+              {done ? <em>任務通過</em> : null}
+            </button>
+          );
+        })}
+      </div>
+      <div className="record-next">
+        {currentTaskId ? (
+          <button className="primary" onClick={() => navigate(currentTaskId)}>
+            前往目前任務：{tasks.find((task) => task.id === currentTaskId)?.label}
+          </button>
+        ) : (
+          <button className="primary" onClick={() => navigate("final")}>六關完成，開啟最終檔案</button>
+        )}
+      </div>
+    </div>
   );
 }
 
