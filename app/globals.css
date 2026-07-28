@@ -427,6 +427,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .matching-header p { color: #f4e4ce; }
 .role-strip { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 13px; margin-bottom: 28px; padding: 17px; background: #eaf5f2; border-radius: 14px; font-weight: 800; color: var(--teal); }
 .role-strip i { color: var(--sand); font-style: normal; }
+.draw-mission { margin-bottom: 24px; padding: 22px; border: 1px dashed #b98a4e; border-radius: 14px; background: #fff3df; color: #634b2f; }
+.draw-mission span { color: #a26728; font: 800 10px "Courier New", monospace; letter-spacing: .17em; }
+.draw-mission h2 { margin: 6px 0 8px; color: #6c4720; }
+.draw-mission p { margin: 0; line-height: 1.75; }
 .morse-tape { background: #e7d3ae; color: #4a371f; padding: 30px; border-radius: 10px; box-shadow: inset 0 0 45px rgba(92, 57, 22, .12); margin-bottom: 28px; font-family: "Courier New", monospace; }
 .morse-tape span { display: block; font-size: 12px; letter-spacing: .18em; margin-bottom: 18px; opacity: .7; }
 .morse-tape b { display: block; font-size: clamp(21px, 4vw, 35px); line-height: 1.7; letter-spacing: .16em; }

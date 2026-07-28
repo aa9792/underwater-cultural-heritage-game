@@ -65,6 +65,14 @@ const toolMemoryCards = [
   { id: "arch-use", pair: "arch", kind: "任務", text: "具備考古知識與經驗，是團隊的小隊長", symbol: "隊", image: "" },
 ] as const;
 const toolMemoryAnswer = ["arch", "mag", "mbes", "rov", "sbp", "sss"].join("|");
+const rovShipByDraw: Record<string, string> = {
+  "1": "博卡喇汽輪",
+  "2": "山藤丸號",
+  "3": "綠島一號",
+  "4": "廣丙艦",
+  "5": "蘇布倫號",
+  "6": "將軍一號",
+};
 
 function Field({
   label,
@@ -286,14 +294,14 @@ export default function Home() {
   };
 
   useEffect(() => {
-    const saved = localStorage.getItem("deep-sea-learning-state-v5");
+    const saved = localStorage.getItem("deep-sea-learning-state-v6");
     if (saved) {
       try {
         const data = JSON.parse(saved);
         setAnswers(data.answers ?? {});
         setCompleted(data.completed ?? []);
       } catch {
-        localStorage.removeItem("deep-sea-learning-state-v5");
+        localStorage.removeItem("deep-sea-learning-state-v6");
       }
     }
     const hash = window.location.hash.replace("#", "");
@@ -311,7 +319,7 @@ export default function Home() {
 
   useEffect(() => {
     if (!loaded) return;
-    localStorage.setItem("deep-sea-learning-state-v5", JSON.stringify({ answers, completed }));
+    localStorage.setItem("deep-sea-learning-state-v6", JSON.stringify({ answers, completed }));
   }, [answers, completed, loaded]);
 
   useEffect(() => {
@@ -423,10 +431,10 @@ export default function Home() {
       },
       rov: {
         ok:
-          (answers.rovCode?.trim().length ?? 0) >= 1 &&
-          (answers.rovArtifact?.trim().length ?? 0) >= 2 &&
+          Boolean(answers.rovDrawNumber?.trim()) &&
+          rovShipByDraw[answers.rovDrawNumber?.trim()] === answers.rovShipName?.trim() &&
           answers.rovSafety === "保持距離、拍攝記錄、不碰撞遺物",
-        hint: "完成現場紀錄，並選擇不擾動遺址的操作方式。",
+        hint: "請確認抽籤號碼為1到6、沉船名稱與該號碼相符，並選擇不擾動遺址的操作方式。",
       },
       morse: {
         ok:
@@ -859,10 +867,17 @@ export default function Home() {
           )}
 
           {active === "rov" && rovAllowed && (
-            <TaskLayout number="04" title="ROV海底定位" subtitle="三人輪流：操作、觀測、纜線與紀錄" image="/rov-team.png">
+            <TaskLayout number="04" title="ROV海底定位" subtitle="先抽籤，再駕駛ROV辨認指定沉船" image="/rov-team.png">
               <div className="role-strip"><span>操作員</span><i>→</i><span>影像觀測員</span><i>→</i><span>安全紀錄員</span></div>
-              <Field label="ROV找到的沉船編號或色碼" value={answers.rovCode ?? ""} onChange={(v) => update("rovCode", v)} placeholder="依現場水池任務填寫" />
-              <Field label="從影像中辨識到的遺物" value={answers.rovArtifact ?? ""} onChange={(v) => update("rovArtifact", v)} placeholder="例如：陶瓷、硬幣、船體零件" />
+              <div className="draw-mission">
+                <span>DRAW LOCK · 01—06</span>
+                <h2>抽籤沉船辨識任務</h2>
+                <p>由小組抽出一張號碼籤，填入號碼；再操作ROV尋找線索，自行判斷對應的沉船名稱。兩者完全相符才能過關。</p>
+              </div>
+              <div className="two-columns">
+                <Field label="抽到的號碼" value={answers.rovDrawNumber ?? ""} onChange={(v) => update("rovDrawNumber", v.replace(/[^1-6]/g, "").slice(0, 1))} placeholder="請填1～6" />
+                <Field label="判斷出的沉船名稱" value={answers.rovShipName ?? ""} onChange={(v) => update("rovShipName", v)} placeholder="請填完整沉船名稱" />
+              </div>
               <Question title="靠近遺址時，正確的操作方式是？">
                 <Choice value={answers.rovSafety ?? ""} answer="保持距離、拍攝記錄、不碰撞遺物" options={["快速撞開泥沙找線索", "保持距離、拍攝記錄、不碰撞遺物", "用纜線勾起文物"]} onChange={(v) => update("rovSafety", v)} />
               </Question>
