@@ -50,6 +50,22 @@ const shipCards = [
 const imageEvidenceAnswers = ["木造沉船船體", "水下ROV", "兩名調查潛水員", "陶瓷碗盤", "玻璃瓶", "成堆硬幣"];
 const normalizeEvidence = (items: string[]) => [...items].sort((a, b) => a.localeCompare(b, "zh-Hant")).join("|");
 
+const toolMemoryCards = [
+  { id: "sss-name", pair: "sss", kind: "工具名稱", text: "側掃聲納（SSS）", symbol: "⌁" },
+  { id: "sss-use", pair: "sss", kind: "功能", text: "用反射聲波顯示目標與海床地貌", symbol: "聲" },
+  { id: "mbes-name", pair: "mbes", kind: "工具名稱", text: "多音束測深系統（MBES）", symbol: "≋" },
+  { id: "mbes-use", pair: "mbes", kind: "功能", text: "探測海底地形與特徵物，建立虛擬海底場景", symbol: "深" },
+  { id: "sbp-name", pair: "sbp", kind: "工具名稱", text: "地層剖面儀（SBP）", symbol: "▤" },
+  { id: "sbp-use", pair: "sbp", kind: "功能", text: "探測海域地層剖面，了解地層特性與分布", symbol: "層" },
+  { id: "mag-name", pair: "mag", kind: "工具名稱", text: "磁力探測儀（MAG）", symbol: "⊙" },
+  { id: "mag-use", pair: "mag", kind: "功能", text: "量測磁力異常，判斷海底金屬物體的位置", symbol: "磁" },
+  { id: "rov-name", pair: "rov", kind: "工具名稱", text: "水下遙控無人載具（ROV）", symbol: "▣" },
+  { id: "rov-use", pair: "rov", kind: "功能", text: "由岸上或工作母船操控，進行海底觀測與探樣", symbol: "控" },
+  { id: "arch-name", pair: "arch", kind: "人員", text: "水下考古人員", symbol: "人" },
+  { id: "arch-use", pair: "arch", kind: "任務", text: "具備考古知識與經驗，是團隊的小隊長", symbol: "隊" },
+] as const;
+const toolMemoryAnswer = ["arch", "mag", "mbes", "rov", "sbp", "sss"].join("|");
+
 function Field({
   label,
   value,
@@ -150,6 +166,8 @@ export default function Home() {
   const [audioReady, setAudioReady] = useState(false);
   const [imageHints, setImageHints] = useState(0);
   const [imageZoom, setImageZoom] = useState(false);
+  const [openToolCards, setOpenToolCards] = useState<string[]>([]);
+  const [toolCardsLocked, setToolCardsLocked] = useState(false);
   const audioRef = useRef<{
     context: AudioContext;
     master: GainNode;
@@ -267,14 +285,14 @@ export default function Home() {
   };
 
   useEffect(() => {
-    const saved = localStorage.getItem("deep-sea-learning-state-v4");
+    const saved = localStorage.getItem("deep-sea-learning-state-v5");
     if (saved) {
       try {
         const data = JSON.parse(saved);
         setAnswers(data.answers ?? {});
         setCompleted(data.completed ?? []);
       } catch {
-        localStorage.removeItem("deep-sea-learning-state-v4");
+        localStorage.removeItem("deep-sea-learning-state-v5");
       }
     }
     const hash = window.location.hash.replace("#", "");
@@ -284,7 +302,7 @@ export default function Home() {
 
   useEffect(() => {
     if (!loaded) return;
-    localStorage.setItem("deep-sea-learning-state-v4", JSON.stringify({ answers, completed }));
+    localStorage.setItem("deep-sea-learning-state-v5", JSON.stringify({ answers, completed }));
   }, [answers, completed, loaded]);
 
   useEffect(() => {
@@ -301,6 +319,23 @@ export default function Home() {
   const update = (key: string, value: string) => {
     setAnswers((current) => ({ ...current, [key]: value }));
     setMessage("");
+  };
+
+  const matchedToolPairs = (answers.toolsMemory ?? "").split("|").filter(Boolean);
+  const flipToolCard = (cardId: string, pair: string) => {
+    if (toolCardsLocked || openToolCards.includes(cardId) || matchedToolPairs.includes(pair)) return;
+    const next = [...openToolCards, cardId];
+    setOpenToolCards(next);
+    if (next.length < 2) return;
+    const first = toolMemoryCards.find((card) => card.id === next[0]);
+    const second = toolMemoryCards.find((card) => card.id === next[1]);
+    const isMatch = Boolean(first && second && first.pair === second.pair);
+    setToolCardsLocked(true);
+    window.setTimeout(() => {
+      if (isMatch && first) update("toolsMemory", [...matchedToolPairs, first.pair].sort().join("|"));
+      setOpenToolCards([]);
+      setToolCardsLocked(false);
+    }, isMatch ? 450 : 900);
   };
 
   const navigate = (id: string) => {
@@ -371,9 +406,11 @@ export default function Home() {
       },
       tools: {
         ok:
-          answers.toolsRov === "進入人員不易到達的水域並傳回影像" &&
-          answers.toolsFlow === "文獻研究 → 定位搜索 → 影像記錄 → 保存監測",
-        hint: "想想考古人員會先找歷史資料，還是先把文物撈起來？",
+          answers.toolsMemory === toolMemoryAnswer &&
+          answers.toolsScientist === "運用科學儀器進行水下探測與調查，協助找出目標物" &&
+          answers.toolsDiver === "具備潛水證照並熟悉水下考古程序，協助監測與保護沉船" &&
+          answers.toolsConservator === "協助出水遺物的保存與修復",
+        hint: "先完成六組記憶翻卡，再依教材中的人員職責完成三題配對。",
       },
       rov: {
         ok:
@@ -747,12 +784,50 @@ export default function Home() {
           )}
 
           {active === "tools" && (
-            <TaskLayout number="03" title="水下考古工具箱" subtitle="工具的價值，在於幫助我們完整記錄" image="/rov-team.png">
-              <Question title="ROV最適合協助哪一項工作？">
-                <Choice value={answers.toolsRov ?? ""} answer="進入人員不易到達的水域並傳回影像" options={["把所有文物撈回岸上", "進入人員不易到達的水域並傳回影像", "自動判定文物價格"]} onChange={(v) => update("toolsRov", v)} />
+            <TaskLayout number="03" title="水下考古工具箱" subtitle="翻開記憶卡，找出工具、角色與任務的正確連結">
+              <div className="tool-mission-intro">
+                <span>TOOLBOX MEMORY LOCK</span>
+                <h2>第一階段｜記憶翻卡</h2>
+                <p>每次翻開兩張卡。請把「工具或人員名稱」與教材中相對應的「功能或任務」配成一組。</p>
+                <b>已找到 {matchedToolPairs.length}／6 組</b>
+              </div>
+              <div className="memory-grid" aria-label="水下考古記憶翻卡">
+                {toolMemoryCards.map((card, index) => {
+                  const isOpen = openToolCards.includes(card.id) || matchedToolPairs.includes(card.pair);
+                  const isMatched = matchedToolPairs.includes(card.pair);
+                  return (
+                    <button
+                      type="button"
+                      key={card.id}
+                      className={`memory-card ${isOpen ? "open" : ""} ${isMatched ? "matched" : ""}`}
+                      onClick={() => flipToolCard(card.id, card.pair)}
+                      aria-label={isOpen ? card.text : `第 ${index + 1} 張未翻開的卡片`}
+                      aria-pressed={isOpen}
+                    >
+                      <span className="memory-card-inner">
+                        <span className="memory-card-front"><i>ARCHIVE</i><b>{String(index + 1).padStart(2, "0")}</b></span>
+                        <span className="memory-card-back"><i>{card.kind}</i><b>{card.symbol}</b><strong>{card.text}</strong></span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className={`memory-status ${matchedToolPairs.length === 6 ? "complete" : ""}`}>
+                {matchedToolPairs.length === 6 ? "記憶鎖已解除！請完成第二階段的人員任務配對。" : "提示：名稱卡與用途卡的角標類型不同，先記住它們的位置。"}
+              </div>
+              <div className="matching-header">
+                <span>PERSONNEL MATCHING LOCK</span>
+                <h2>第二階段｜人員任務配對</h2>
+                <p>從「水下考古人員」教材找出最符合每位人員的工作內容。</p>
+              </div>
+              <Question title="海洋科學人員 ↔ 哪一項任務？">
+                <Choice value={answers.toolsScientist ?? ""} answer="運用科學儀器進行水下探測與調查，協助找出目標物" options={["運用科學儀器進行水下探測與調查，協助找出目標物", "具備考古知識與經驗，擔任團隊小隊長", "協助出水遺物的保存與修復"]} onChange={(v) => update("toolsScientist", v)} />
               </Question>
-              <Question title="選出正確的水下考古流程">
-                <Choice value={answers.toolsFlow ?? ""} answer="文獻研究 → 定位搜索 → 影像記錄 → 保存監測" options={["打撈文物 → 拍賣 → 公開座標", "文獻研究 → 定位搜索 → 影像記錄 → 保存監測", "潛入水中 → 移動遺物 → 猜測年代"]} onChange={(v) => update("toolsFlow", v)} />
+              <Question title="潛水人員 ↔ 哪一項任務？">
+                <Choice value={answers.toolsDiver ?? ""} answer="具備潛水證照並熟悉水下考古程序，協助監測與保護沉船" options={["只負責在岸上操控聲納設備", "具備潛水證照並熟悉水下考古程序，協助監測與保護沉船", "判定出水文物的市場價格"]} onChange={(v) => update("toolsDiver", v)} />
+              </Question>
+              <Question title="保存維護人員 ↔ 哪一項任務？">
+                <Choice value={answers.toolsConservator ?? ""} answer="協助出水遺物的保存與修復" options={["協助出水遺物的保存與修復", "駕駛工作母船並公開遺址座標", "使用磁力探測儀決定文物年代"]} onChange={(v) => update("toolsConservator", v)} />
               </Question>
             </TaskLayout>
           )}
@@ -826,6 +901,8 @@ export default function Home() {
                       ? "https://padlet.com/klpt/breakout-room/6RDZ2ybnGOW7qyej-kr73X52OkPOavM89"
                       : currentTask.id === "heritage"
                         ? "https://padlet.com/klpt/breakout-room/nEw64Ow9y9E54aPB-kr73X52OkPOavM89"
+                        : currentTask.id === "tools"
+                          ? "https://padlet.com/klpt/breakout-room/65XOvBYaEaxVqGBQ-kr73X52OkPOavM89"
                         : "https://padlet.com/"
                   }
                   target="_blank"
@@ -835,6 +912,8 @@ export default function Home() {
                     ? "上傳影像偵察成果至 Padlet ↗"
                     : currentTask.id === "heritage"
                       ? "上傳蘇布倫號故事任務至 Padlet ↗"
+                      : currentTask.id === "tools"
+                        ? "上傳考古工具配對成果至 Padlet ↗"
                       : "前往 Padlet ↗"}
                 </a>
               </div>

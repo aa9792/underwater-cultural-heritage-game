@@ -396,6 +396,34 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .reading-mission span { color: var(--teal); font: 800 10px "Courier New", monospace; letter-spacing: .16em; }
 .reading-mission h3 { margin: 6px 0 5px; }
 .reading-mission p { margin: 0; color: #657b7d; font-size: 13px; line-height: 1.7; }
+.tool-mission-intro, .matching-header {
+  margin-bottom: 22px; padding: 22px; border-radius: 14px;
+  background: linear-gradient(120deg, #062f3d, #0b5963); color: white;
+}
+.tool-mission-intro span, .matching-header span { color: var(--sand); font: 800 10px "Courier New", monospace; letter-spacing: .16em; }
+.tool-mission-intro h2, .matching-header h2 { margin: 7px 0; font-size: 23px; }
+.tool-mission-intro p, .matching-header p { margin: 0; color: #c8dedb; line-height: 1.7; }
+.tool-mission-intro b { display: inline-block; margin-top: 14px; color: var(--lime); }
+.memory-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.memory-card { min-height: 155px; padding: 0; border: 0; background: transparent; cursor: pointer; perspective: 900px; }
+.memory-card-inner { width: 100%; height: 100%; min-height: 155px; display: block; position: relative; transform-style: preserve-3d; transition: transform .48s ease; }
+.memory-card.open .memory-card-inner { transform: rotateY(180deg); }
+.memory-card-front, .memory-card-back {
+  position: absolute; inset: 0; padding: 17px; border-radius: 13px; backface-visibility: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.memory-card-front { border: 2px solid #174d58; background: repeating-linear-gradient(135deg, #073541 0 9px, #0a404c 9px 18px); color: white; box-shadow: 0 8px 18px rgba(3, 37, 46, .14); }
+.memory-card-front i { color: #9ac2bd; font: 700 9px "Courier New", monospace; letter-spacing: .15em; }
+.memory-card-front b { margin-top: 8px; color: var(--sand); font: 800 30px "Courier New", monospace; }
+.memory-card-back { transform: rotateY(180deg); border: 2px solid #9dbdb7; background: #f7fbf9; color: var(--ink); text-align: center; }
+.memory-card-back i { color: var(--teal); font-size: 10px; font-style: normal; font-weight: 900; letter-spacing: .12em; }
+.memory-card-back b { margin: 5px 0; color: #bb7b32; font-size: 25px; }
+.memory-card-back strong { font-size: 13px; line-height: 1.45; }
+.memory-card.matched .memory-card-back { border-color: #91b84d; background: #edf6d9; box-shadow: inset 0 0 0 3px white; }
+.memory-status { margin: 15px 0 38px; padding: 12px 15px; border-left: 4px solid #a8b8b4; background: #f1f5f3; color: #64787a; font-size: 13px; }
+.memory-status.complete { border-color: #8dab48; background: #edf6d8; color: #42622f; font-weight: 800; }
+.matching-header { margin-top: 12px; background: linear-gradient(120deg, #684a28, #9a6b34); }
+.matching-header p { color: #f4e4ce; }
 .role-strip { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 13px; margin-bottom: 28px; padding: 17px; background: #eaf5f2; border-radius: 14px; font-weight: 800; color: var(--teal); }
 .role-strip i { color: var(--sand); font-style: normal; }
 .morse-tape { background: #e7d3ae; color: #4a371f; padding: 30px; border-radius: 10px; box-shadow: inset 0 0 45px rgba(92, 57, 22, .12); margin-bottom: 28px; font-family: "Courier New", monospace; }
@@ -530,6 +558,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .story-file article { padding: 30px 23px; }
   .story-file article p:not(.story-lead) { font-size: 17px; line-height: 1.95; }
   .task-actions { display: grid; grid-template-columns: 1fr; }
+  .memory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .padlet-link { margin-left: 0; }
   .next-mission-panel { align-items: stretch; flex-direction: column; }
   .next-mission { justify-content: space-between; white-space: normal; text-align: left; }
