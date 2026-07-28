@@ -370,7 +370,7 @@ export default function Home() {
     const loadProgress = async () => {
       setCloudLoading(true);
       try {
-        const response = await fetch("/api/progress", { cache: "no-store" });
+        const response = await fetch("/api/progress/", { cache: "no-store" });
         const data = (await response.json()) as { groups?: CloudGroupProgress[] };
         if (!cancelled) setCloudProgress(data.groups ?? []);
       } catch {
@@ -396,7 +396,7 @@ export default function Home() {
     if (!selectedGroup) return;
     setSyncStatus("正在同步教師總覽…");
     try {
-      const response = await fetch("/api/progress", {
+      const response = await fetch("/api/progress/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
