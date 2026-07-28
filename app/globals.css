@@ -103,6 +103,20 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .sound-gate-card .primary { width: 100%; margin-top: 12px; background: var(--lime); color: #214737; border-color: var(--lime); }
 .sound-gate-card .primary:hover { background: #edf7d4; border-color: #edf7d4; }
 .quiet-entry { margin-top: 12px; padding: 8px; border: 0; background: transparent; color: #91b8b7; text-decoration: underline; cursor: pointer; }
+.teacher-entry {
+  display: block;
+  width: fit-content;
+  margin: 18px auto 0;
+  padding-top: 16px;
+  border-top: 1px solid rgba(199, 216, 239, .28);
+  color: #ffdc52;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-decoration: none;
+}
+.teacher-entry:hover { color: #fff1a6; text-decoration: underline; }
+.teacher-entry:focus-visible { outline: 3px solid #ffdc52; outline-offset: 5px; border-radius: 4px; }
 
 .tabs {
   position: sticky;

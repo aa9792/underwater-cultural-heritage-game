@@ -666,6 +666,7 @@ export default function Home() {
             <p>點一下啟動水流、氣泡與聲納組成的探險配樂。</p>
             <button className="primary" onClick={() => void startMusic()}>♫ 啟動水底探險</button>
             <button className="quiet-entry" onClick={() => { setMusicOn(false); setAudioReady(true); }}>無聲進入</button>
+            <a className="teacher-entry" href="/teacher">教師專用頁面 →</a>
           </div>
         </div>
       ) : null}
