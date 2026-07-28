@@ -525,6 +525,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .teacher-page { min-height: 100vh; }
 .teacher-controls { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .teacher-controls button { min-height: 38px; padding: 0 12px; border: 1px solid #9bb5b0; border-radius: 8px; background: white; color: #45676b; cursor: pointer; font-weight: 800; }
+.teacher-controls button.new-session-button { border-color: #d3a900; background: #ffdc52; color: #4f3e00; }
+.teacher-controls button:disabled { opacity: .55; cursor: wait; }
 .teacher-error { margin-bottom: 16px; padding: 12px 15px; border-radius: 9px; background: #fff0df; color: #855526; }
 .teacher-login { min-height: 100vh; padding: 25px; display: grid; place-items: center; background: radial-gradient(circle at 20% 15%, #176271, #062d3b 58%); }
 .teacher-login form { width: min(440px, 100%); padding: 38px; border: 1px solid rgba(255,255,255,.18); border-radius: 18px; background: rgba(4, 37, 47, .92); color: white; box-shadow: 0 24px 70px rgba(0,0,0,.25); }

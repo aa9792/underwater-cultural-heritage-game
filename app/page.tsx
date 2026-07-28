@@ -197,6 +197,7 @@ export default function Home() {
   const [toolCardsLocked, setToolCardsLocked] = useState(false);
   const [shuffledToolCards, setShuffledToolCards] = useState([...toolMemoryCards]);
   const [syncStatus, setSyncStatus] = useState("");
+  const [sessionNumber, setSessionNumber] = useState<number | null>(null);
   const audioRef = useRef<{
     context: AudioContext;
     master: GainNode;
@@ -339,8 +340,48 @@ export default function Home() {
 
   useEffect(() => {
     if (!loaded) return;
-    localStorage.setItem("deep-sea-learning-state-v7", JSON.stringify({ answers, completed }));
-  }, [answers, completed, loaded]);
+    localStorage.setItem("deep-sea-learning-state-v7", JSON.stringify({ answers, completed, sessionNumber }));
+  }, [answers, completed, sessionNumber, loaded]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    let activeCheck = true;
+    const checkSession = async () => {
+      try {
+        const response = await fetch("/api/session/", { cache: "no-store" });
+        if (!response.ok) return;
+        const data = (await response.json()) as { sessionNumber?: number };
+        const remoteSession = data.sessionNumber;
+        if (!remoteSession || !activeCheck) return;
+
+        let storedSession: number | null = null;
+        const saved = localStorage.getItem("deep-sea-learning-state-v7");
+        if (saved) {
+          try {
+            const parsed = JSON.parse(saved) as { sessionNumber?: number | null };
+            storedSession = typeof parsed.sessionNumber === "number" ? parsed.sessionNumber : null;
+          } catch { /* ignore invalid local state */ }
+        }
+
+        if (storedSession !== null && storedSession !== remoteSession) {
+          setAnswers({});
+          setCompleted([]);
+          setMessage(`教師已開啟第 ${remoteSession} 場活動，舊紀錄已清除，請重新填寫小組資料。`);
+          setSyncStatus("");
+          setActive("briefing");
+          window.location.hash = "briefing";
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        setSessionNumber(remoteSession);
+      } catch { /* retain local work until the connection returns */ }
+    };
+    void checkSession();
+    const timer = window.setInterval(checkSession, 5000);
+    return () => {
+      activeCheck = false;
+      window.clearInterval(timer);
+    };
+  }, [loaded]);
 
   useEffect(() => {
     return () => {
@@ -359,7 +400,7 @@ export default function Home() {
   };
 
   const syncGroupProgress = async (nextCompleted: string[]) => {
-    if (!selectedGroup) return;
+    if (!selectedGroup || sessionNumber === null) return;
     setSyncStatus("正在同步教師總覽…");
     try {
       const response = await fetch("/api/progress/", {
@@ -370,8 +411,13 @@ export default function Home() {
           teamName: answers.teamName ?? "",
           members: answers.members ?? "",
           completed: nextCompleted,
+          sessionNumber,
         }),
       });
+      if (response.status === 409) {
+        setSyncStatus("教師已開啟新場次，正在重新載入…");
+        return;
+      }
       if (!response.ok) throw new Error("sync failed");
       setSyncStatus("已同步至教師總覽");
     } catch {
@@ -426,7 +472,7 @@ export default function Home() {
       void syncGroupProgress(completed);
     }, 700);
     return () => window.clearTimeout(timer);
-  }, [answers.teamName, answers.members, selectedGroup, loaded]);
+  }, [answers.teamName, answers.members, selectedGroup, sessionNumber, loaded]);
 
   const selectedSequence = groupTaskSequences[selectedGroup] ?? [];
   const currentRouteTask = selectedSequence.find((taskId) => !completed.includes(taskId)) ?? "";
@@ -735,7 +781,7 @@ export default function Home() {
 
       <section className="page-shell">
         <aside className="mission-rail">
-          <p className="eyebrow">調查隊資料</p>
+          <p className="eyebrow">調查隊資料　{sessionNumber ? `第 ${sessionNumber} 場` : "連線中"}</p>
           <label className="field">
             <span>小組色別</span>
             <select value={answers.teamGroup ?? ""} onChange={(e) => selectGroup(e.target.value)}>

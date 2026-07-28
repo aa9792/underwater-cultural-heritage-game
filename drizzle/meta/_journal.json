@@ -8,6 +8,13 @@
       "when": 1785248446436,
       "tag": "0000_absurd_master_chief",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1785269194797,
+      "tag": "0001_loose_cassandra_nova",
+      "breakpoints": true
     }
   ]
 }

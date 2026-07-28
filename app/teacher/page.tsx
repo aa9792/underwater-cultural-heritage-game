@@ -32,11 +32,16 @@ export default function TeacherPage() {
   const [groups, setGroups] = useState<GroupProgress[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [sessionNumber, setSessionNumber] = useState(1);
+  const [startingSession, setStartingSession] = useState(false);
 
   const loadProgress = async () => {
     setLoading(true);
     try {
-      const response = await fetch("/api/progress/", { cache: "no-store" });
+      const [response, sessionResponse] = await Promise.all([
+        fetch("/api/progress/", { cache: "no-store" }),
+        fetch("/api/session/", { cache: "no-store" }),
+      ]);
       if (response.status === 401) {
         setAuthenticated(false);
         setGroups([]);
@@ -45,6 +50,10 @@ export default function TeacherPage() {
       if (!response.ok) throw new Error("讀取失敗");
       const data = (await response.json()) as { groups?: GroupProgress[] };
       setGroups(data.groups ?? []);
+      if (sessionResponse.ok) {
+        const session = (await sessionResponse.json()) as { sessionNumber?: number };
+        setSessionNumber(session.sessionNumber ?? 1);
+      }
       setAuthenticated(true);
       setError("");
     } catch {
@@ -86,6 +95,23 @@ export default function TeacherPage() {
     setGroups([]);
   };
 
+  const startNewSession = async () => {
+    if (!window.confirm("確定要開始新場次嗎？四組的隊名、成員與過關紀錄都會清除，學生裝置將自動重新開始。")) return;
+    setStartingSession(true);
+    setError("");
+    try {
+      const response = await fetch("/api/session/", { method: "POST" });
+      if (!response.ok) throw new Error("start failed");
+      const data = (await response.json()) as { sessionNumber: number };
+      setSessionNumber(data.sessionNumber);
+      setGroups([]);
+    } catch {
+      setError("無法建立新場次，請稍後再試。");
+    } finally {
+      setStartingSession(false);
+    }
+  };
+
   if (!authenticated) {
     return (
       <main className="teacher-login">
@@ -112,10 +138,13 @@ export default function TeacherPage() {
         <div>
           <span>LIVE CLASSROOM VIEW</span>
           <h1>教師即時進度總覽</h1>
-          <p>學生過關後自動同步；本頁每5秒更新一次。</p>
+          <p>目前活動場次：<b>第 {sessionNumber} 場</b>　學生過關後自動同步；本頁每5秒更新一次。</p>
         </div>
         <div className="teacher-controls">
           <b className={loading ? "updating" : ""}>{loading ? "更新中…" : "● 即時連線"}</b>
+          <button className="new-session-button" onClick={() => void startNewSession()} disabled={startingSession}>
+            {startingSession ? "建立中…" : "＋ 開始新場次"}
+          </button>
           <button onClick={() => void loadProgress()}>立即更新</button>
           <button onClick={() => void logout()}>登出</button>
         </div>

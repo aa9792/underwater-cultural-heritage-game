@@ -55,10 +55,20 @@ export async function POST(request: Request) {
       teamName?: string;
       members?: string;
       completed?: string[];
+      sessionNumber?: number;
     };
     const group = payload.group?.trim() ?? "";
     if (!allowedGroups.has(group)) {
       return Response.json({ error: "小組色別不正確" }, { status: 400 });
+    }
+    const session = await env.DB.prepare(
+      "SELECT session_number AS sessionNumber FROM activity_session WHERE key = 'current'",
+    ).first<{ sessionNumber: number }>();
+    if (!session || payload.sessionNumber !== session.sessionNumber) {
+      return Response.json(
+        { error: "活動場次已更新", sessionNumber: session?.sessionNumber ?? 1 },
+        { status: 409 },
+      );
     }
 
     const incoming = Array.isArray(payload.completed)
