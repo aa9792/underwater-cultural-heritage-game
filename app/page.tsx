@@ -51,18 +51,18 @@ const imageEvidenceAnswers = ["木造沉船船體", "水下ROV", "兩名調查�
 const normalizeEvidence = (items: string[]) => [...items].sort((a, b) => a.localeCompare(b, "zh-Hant")).join("|");
 
 const toolMemoryCards = [
-  { id: "sss-name", pair: "sss", kind: "工具名稱", text: "側掃聲納（SSS）", symbol: "⌁" },
-  { id: "sss-use", pair: "sss", kind: "功能", text: "用反射聲波顯示目標與海床地貌", symbol: "聲" },
-  { id: "mbes-name", pair: "mbes", kind: "工具名稱", text: "多音束測深系統（MBES）", symbol: "≋" },
-  { id: "mbes-use", pair: "mbes", kind: "功能", text: "探測海底地形與特徵物，建立虛擬海底場景", symbol: "深" },
-  { id: "sbp-name", pair: "sbp", kind: "工具名稱", text: "地層剖面儀（SBP）", symbol: "▤" },
-  { id: "sbp-use", pair: "sbp", kind: "功能", text: "探測海域地層剖面，了解地層特性與分布", symbol: "層" },
-  { id: "mag-name", pair: "mag", kind: "工具名稱", text: "磁力探測儀（MAG）", symbol: "⊙" },
-  { id: "mag-use", pair: "mag", kind: "功能", text: "量測磁力異常，判斷海底金屬物體的位置", symbol: "磁" },
-  { id: "rov-name", pair: "rov", kind: "工具名稱", text: "水下遙控無人載具（ROV）", symbol: "▣" },
-  { id: "rov-use", pair: "rov", kind: "功能", text: "由岸上或工作母船操控，進行海底觀測與探樣", symbol: "控" },
-  { id: "arch-name", pair: "arch", kind: "人員", text: "水下考古人員", symbol: "人" },
-  { id: "arch-use", pair: "arch", kind: "任務", text: "具備考古知識與經驗，是團隊的小隊長", symbol: "隊" },
+  { id: "sss-name", pair: "sss", kind: "工具名稱", text: "側掃聲納（SSS）", symbol: "", image: "/tool-cards/sss.jpg" },
+  { id: "sss-use", pair: "sss", kind: "功能", text: "用反射聲波顯示目標與海床地貌", symbol: "聲", image: "" },
+  { id: "mbes-name", pair: "mbes", kind: "工具名稱", text: "多音束測深系統（MBES）", symbol: "", image: "/tool-cards/mbes.jpg" },
+  { id: "mbes-use", pair: "mbes", kind: "功能", text: "探測海底地形與特徵物，建立虛擬海底場景", symbol: "深", image: "" },
+  { id: "sbp-name", pair: "sbp", kind: "工具名稱", text: "地層剖面儀（SBP）", symbol: "", image: "/tool-cards/sbp.jpg" },
+  { id: "sbp-use", pair: "sbp", kind: "功能", text: "探測海域地層剖面，了解地層特性與分布", symbol: "層", image: "" },
+  { id: "mag-name", pair: "mag", kind: "工具名稱", text: "磁力探測儀（MAG）", symbol: "", image: "/tool-cards/mag.jpg" },
+  { id: "mag-use", pair: "mag", kind: "功能", text: "量測磁力異常，判斷海底金屬物體的位置", symbol: "磁", image: "" },
+  { id: "rov-name", pair: "rov", kind: "工具名稱", text: "水下遙控無人載具（ROV）", symbol: "", image: "/tool-cards/rov.jpg" },
+  { id: "rov-use", pair: "rov", kind: "功能", text: "由岸上或工作母船操控，進行海底觀測與探樣", symbol: "控", image: "" },
+  { id: "arch-name", pair: "arch", kind: "人員", text: "水下考古人員", symbol: "人", image: "" },
+  { id: "arch-use", pair: "arch", kind: "任務", text: "具備考古知識與經驗，是團隊的小隊長", symbol: "隊", image: "" },
 ] as const;
 const toolMemoryAnswer = ["arch", "mag", "mbes", "rov", "sbp", "sss"].join("|");
 
@@ -806,7 +806,11 @@ export default function Home() {
                     >
                       <span className="memory-card-inner">
                         <span className="memory-card-front"><i>ARCHIVE</i><b>{String(index + 1).padStart(2, "0")}</b></span>
-                        <span className="memory-card-back"><i>{card.kind}</i><b>{card.symbol}</b><strong>{card.text}</strong></span>
+                        <span className="memory-card-back">
+                          <i>{card.kind}</i>
+                          {card.image ? <img src={card.image} alt="" /> : <b>{card.symbol}</b>}
+                          <strong>{card.text}</strong>
+                        </span>
                       </span>
                     </button>
                   );

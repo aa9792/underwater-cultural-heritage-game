@@ -418,6 +418,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .memory-card-back { transform: rotateY(180deg); border: 2px solid #9dbdb7; background: #f7fbf9; color: var(--ink); text-align: center; }
 .memory-card-back i { color: var(--teal); font-size: 10px; font-style: normal; font-weight: 900; letter-spacing: .12em; }
 .memory-card-back b { margin: 5px 0; color: #bb7b32; font-size: 25px; }
+.memory-card-back img { width: 82px; height: 55px; margin: 6px 0; border-radius: 7px; object-fit: cover; }
 .memory-card-back strong { font-size: 13px; line-height: 1.45; }
 .memory-card.matched .memory-card-back { border-color: #91b84d; background: #edf6d9; box-shadow: inset 0 0 0 3px white; }
 .memory-status { margin: 15px 0 38px; padding: 12px 15px; border-left: 4px solid #a8b8b4; background: #f1f5f3; color: #64787a; font-size: 13px; }
