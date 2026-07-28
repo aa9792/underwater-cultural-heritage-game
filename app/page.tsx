@@ -1000,6 +1000,8 @@ export default function Home() {
                         ? "https://padlet.com/klpt/breakout-room/nEw64Ow9y9E54aPB-kr73X52OkPOavM89"
                         : currentTask.id === "tools"
                           ? "https://padlet.com/klpt/breakout-room/65XOvBYaEaxVqGBQ-kr73X52OkPOavM89"
+                          : currentTask.id === "artifact"
+                            ? "https://padlet.com/klpt/breakout-room/xPdL4gElDldkqpwK-kr73X52OkPOavM89"
                         : "https://padlet.com/"
                   }
                   target="_blank"
@@ -1011,6 +1013,8 @@ export default function Home() {
                       ? "上傳蘇布倫號故事任務至 Padlet ↗"
                       : currentTask.id === "tools"
                         ? "上傳考古工具配對成果至 Padlet ↗"
+                        : currentTask.id === "artifact"
+                          ? "上傳文物鑑識與保存成果至 Padlet ↗"
                       : "前往 Padlet ↗"}
                 </a>
               </div>
@@ -1025,7 +1029,7 @@ export default function Home() {
                       {nextStep.label}<b>→</b>
                     </button>
                   ) : (
-                    <p>請先選擇小組色別與目前輪次，系統才能指引下一關。</p>
+                    <p>請先選擇小組色別，系統才能指引下一關。</p>
                   )}
                 </div>
               ) : null}
