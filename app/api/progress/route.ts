@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { env } from "cloudflare:workers";
 import { getDb } from "../../../db";
 import { groupProgress } from "../../../db/schema";
 
@@ -16,7 +17,23 @@ const parseCompleted = (value: string) => {
   }
 };
 
-export async function GET() {
+const hasTeacherSession = (request: Request) => {
+  const runtime = env as unknown as { TEACHER_SESSION_TOKEN?: string };
+  const expected = runtime.TEACHER_SESSION_TOKEN;
+  if (!expected) return false;
+  const cookie = request.headers.get("cookie") ?? "";
+  const token = cookie
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith("teacher_session="))
+    ?.slice("teacher_session=".length);
+  return token === expected;
+};
+
+export async function GET(request: Request) {
+  if (!hasTeacherSession(request)) {
+    return Response.json({ error: "需要教師登入" }, { status: 401 });
+  }
   try {
     const db = getDb();
     const rows = await db.select().from(groupProgress);

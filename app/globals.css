@@ -507,6 +507,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .teacher-route div.done { background: #e7f2ca; color: #46652f; }
 .teacher-route div.current { outline: 2px solid var(--sea); background: #e5f4ef; color: var(--teal); }
 .teacher-groups > section > p { margin: 0; color: #8a9997; font-size: 10px; }
+.teacher-page { min-height: 100vh; }
+.teacher-controls { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.teacher-controls button { min-height: 38px; padding: 0 12px; border: 1px solid #9bb5b0; border-radius: 8px; background: white; color: #45676b; cursor: pointer; font-weight: 800; }
+.teacher-error { margin-bottom: 16px; padding: 12px 15px; border-radius: 9px; background: #fff0df; color: #855526; }
+.teacher-login { min-height: 100vh; padding: 25px; display: grid; place-items: center; background: radial-gradient(circle at 20% 15%, #176271, #062d3b 58%); }
+.teacher-login form { width: min(440px, 100%); padding: 38px; border: 1px solid rgba(255,255,255,.18); border-radius: 18px; background: rgba(4, 37, 47, .92); color: white; box-shadow: 0 24px 70px rgba(0,0,0,.25); }
+.teacher-login form > span { color: var(--sand); font: 800 10px "Courier New", monospace; letter-spacing: .18em; }
+.teacher-login h1 { margin: 8px 0; font-size: 38px; }
+.teacher-login p { color: #bfd5d2; line-height: 1.7; }
+.teacher-login label { display: block; margin: 24px 0 12px; }
+.teacher-login label b { display: block; margin-bottom: 7px; font-size: 13px; }
+.teacher-login input { width: 100%; height: 50px; padding: 0 14px; border: 1px solid #71949a; border-radius: 9px; background: white; color: #173b43; font-size: 18px; }
+.teacher-login form > div { margin: 9px 0; color: #ffd6aa; font-size: 13px; }
+.teacher-login form > button { width: 100%; min-height: 50px; margin-top: 8px; border: 0; border-radius: 9px; background: var(--lime); color: #284b37; cursor: pointer; font-weight: 900; }
+.teacher-login a { display: block; margin-top: 18px; color: #c0d8d4; text-align: center; font-size: 13px; }
 .rov-locked { min-height: 680px; display: grid; grid-template-columns: 1.05fr .95fr; align-items: center; background: #f4f8f6; }
 .rov-locked img { width: 100%; height: 100%; min-height: 680px; object-fit: cover; filter: saturate(.55) brightness(.72); }
 .rov-locked img.rov-map { object-fit: contain; background: #083a50; filter: saturate(.7) brightness(.62); }

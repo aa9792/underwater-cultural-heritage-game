@@ -3,14 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 type Answers = Record<string, string>;
-type CloudGroupProgress = {
-  group: string;
-  teamName: string;
-  members: string;
-  completed: string[];
-  updatedAt: string;
-};
-
 const tasks = [
   { id: "image", label: "影像偵察", short: "影像", fragment: "影像座標", icon: "◉" },
   { id: "heritage", label: "文化資產", short: "資產", fragment: "時間膠囊", icon: "◇" },
@@ -24,7 +16,6 @@ const tabs = [
   { id: "briefing", label: "任務簡報", short: "簡報" },
   ...tasks,
   { id: "record", label: "小組紀錄板", short: "紀錄板" },
-  { id: "teacher", label: "教師即時總覽", short: "教師總覽" },
   { id: "final", label: "最終檔案", short: "結案" },
 ];
 
@@ -205,8 +196,6 @@ export default function Home() {
   const [openToolCards, setOpenToolCards] = useState<string[]>([]);
   const [toolCardsLocked, setToolCardsLocked] = useState(false);
   const [shuffledToolCards, setShuffledToolCards] = useState([...toolMemoryCards]);
-  const [cloudProgress, setCloudProgress] = useState<CloudGroupProgress[]>([]);
-  const [cloudLoading, setCloudLoading] = useState(false);
   const [syncStatus, setSyncStatus] = useState("");
   const audioRef = useRef<{
     context: AudioContext;
@@ -364,29 +353,6 @@ export default function Home() {
     };
   }, []);
 
-  useEffect(() => {
-    if (active !== "teacher") return;
-    let cancelled = false;
-    const loadProgress = async () => {
-      setCloudLoading(true);
-      try {
-        const response = await fetch("/api/progress/", { cache: "no-store" });
-        const data = (await response.json()) as { groups?: CloudGroupProgress[] };
-        if (!cancelled) setCloudProgress(data.groups ?? []);
-      } catch {
-        if (!cancelled) setSyncStatus("教師總覽暫時無法連線");
-      } finally {
-        if (!cancelled) setCloudLoading(false);
-      }
-    };
-    void loadProgress();
-    const timer = window.setInterval(loadProgress, 5000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-  }, [active]);
-
   const update = (key: string, value: string) => {
     setAnswers((current) => ({ ...current, [key]: value }));
     setMessage("");
@@ -474,12 +440,10 @@ export default function Home() {
       .map((id) => tasks.find((task) => task.id === id))
       .filter((task): task is (typeof tasks)[number] => Boolean(task));
     const recordTab = tabs.find((tab) => tab.id === "record");
-    const teacherTab = tabs.find((tab) => tab.id === "teacher");
     return [
       tabs[0],
       ...orderedTasks,
       ...(recordTab ? [recordTab] : []),
-      ...(teacherTab ? [teacherTab] : []),
       tabs[tabs.length - 1],
     ];
   }, [selectedGroup]);
@@ -1155,67 +1119,12 @@ export default function Home() {
             />
           )}
 
-          {active === "teacher" && (
-            <TeacherDashboard groups={cloudProgress} loading={cloudLoading} />
-          )}
-
           {active === "final" && !finalLocked && (
             <FinalPage completed={completed} answers={answers} update={update} downloadPage={downloadPage} navigate={navigate} />
           )}
         </article>
       </section>
     </main>
-  );
-}
-
-function TeacherDashboard({ groups, loading }: { groups: CloudGroupProgress[]; loading: boolean }) {
-  const groupNames = ["藍組", "黃組", "紅組", "綠組"];
-  return (
-    <div className="teacher-dashboard">
-      <header>
-        <div>
-          <span>LIVE CLASSROOM VIEW</span>
-          <h1>教師即時進度總覽</h1>
-          <p>學生過關後會自動同步；本頁每5秒更新一次。</p>
-        </div>
-        <b className={loading ? "updating" : ""}>{loading ? "更新中…" : "● 即時連線"}</b>
-      </header>
-      <div className="teacher-groups">
-        {groupNames.map((groupName) => {
-          const progress = groups.find((item) => item.group === groupName);
-          const completedTasks = progress?.completed ?? [];
-          const sequence = groupTaskSequences[groupName];
-          const currentTaskId = sequence.find((taskId) => !completedTasks.includes(taskId));
-          return (
-            <section key={groupName}>
-              <div className="teacher-group-head">
-                <div>
-                  <span>{groupName}</span>
-                  <strong>{progress?.teamName || "尚未開始"}</strong>
-                  <small>{progress?.members || "等待學生首次過關同步"}</small>
-                </div>
-                <b>{completedTasks.length}<i>／6</i></b>
-              </div>
-              <div className="teacher-route">
-                {sequence.map((taskId, index) => {
-                  const task = tasks.find((item) => item.id === taskId);
-                  const done = completedTasks.includes(taskId);
-                  const current = taskId === currentTaskId;
-                  return (
-                    <div key={taskId} className={`${done ? "done" : ""} ${current ? "current" : ""}`}>
-                      <span>{index + 1}</span>
-                      <b>{task?.short}</b>
-                      <i>{done ? "✓" : current ? "進行中" : "鎖"}</i>
-                    </div>
-                  );
-                })}
-              </div>
-              <p>{progress?.updatedAt ? `最後同步：${new Date(progress.updatedAt).toLocaleString("zh-TW")}` : "尚無同步紀錄"}</p>
-            </section>
-          );
-        })}
-      </div>
-    </div>
   );
 }
 
