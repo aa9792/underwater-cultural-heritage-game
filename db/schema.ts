@@ -1,4 +1,9 @@
-// Intentionally empty by default.
-// Add Drizzle tables here when the site actually needs a database.
-// See examples/d1/db/schema.ts for an opt-in example.
-export {};
+import { text, sqliteTable } from "drizzle-orm/sqlite-core";
+
+export const groupProgress = sqliteTable("group_progress", {
+  group: text("group_name").primaryKey(),
+  teamName: text("team_name").notNull().default(""),
+  members: text("members").notNull().default(""),
+  completed: text("completed").notNull().default("[]"),
+  updatedAt: text("updated_at").notNull(),
+});

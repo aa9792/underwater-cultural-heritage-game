@@ -460,6 +460,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .optional-submit summary { width: max-content; max-width: 100%; color: #728684; cursor: pointer; font-size: 12px; font-weight: 800; }
 .optional-submit > div { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .optional-submit .padlet-link { margin-left: 0; }
+.cloud-sync-status { margin: -4px 0 12px; color: #567471; font-size: 12px; font-weight: 800; }
 .record-board { min-height: 700px; padding: clamp(30px, 6vw, 70px); background: #f7faf8; }
 .record-board > header { padding: 25px; display: flex; align-items: center; justify-content: space-between; gap: 25px; border-radius: 16px 16px 0 0; background: linear-gradient(120deg, #062f3d, #0a5963); color: white; }
 .record-board header span { color: var(--sand); font: 800 10px "Courier New", monospace; letter-spacing: .17em; }
@@ -481,6 +482,31 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .record-stamps button:disabled { opacity: .48; cursor: not-allowed; }
 .record-stamps button em { width: 88px; height: 88px; position: absolute; right: -7px; bottom: -10px; display: grid; place-items: center; border: 4px double #789e3e; border-radius: 50%; color: #638632; font-size: 12px; font-style: normal; font-weight: 900; transform: rotate(-12deg); opacity: .78; }
 .record-next { margin-top: 24px; display: flex; justify-content: flex-end; }
+.teacher-dashboard { min-height: 760px; padding: clamp(28px, 5vw, 62px); background: #eef4f2; }
+.teacher-dashboard > header { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 22px; }
+.teacher-dashboard header span { color: var(--teal); font: 800 10px "Courier New", monospace; letter-spacing: .17em; }
+.teacher-dashboard header h1 { margin: 5px 0; font-size: clamp(30px, 5vw, 48px); }
+.teacher-dashboard header p { margin: 0; color: #718587; }
+.teacher-dashboard header > b { padding: 9px 13px; border-radius: 999px; background: #dff1d8; color: #39734a; font-size: 12px; white-space: nowrap; }
+.teacher-dashboard header > b.updating { background: #fff0d9; color: #8a6328; }
+.teacher-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.teacher-groups > section { padding: 20px; border: 1px solid #bfd1cd; border-radius: 15px; background: white; }
+.teacher-group-head { display: flex; justify-content: space-between; gap: 18px; align-items: flex-start; }
+.teacher-group-head div span, .teacher-group-head div strong, .teacher-group-head div small { display: block; }
+.teacher-group-head div span { color: var(--teal); font-size: 13px; font-weight: 900; }
+.teacher-group-head div strong { margin: 5px 0; font-size: 20px; }
+.teacher-group-head div small { color: #7b8e90; }
+.teacher-group-head > b { color: var(--teal); font-size: 38px; }
+.teacher-group-head > b i { color: #8a9b99; font-size: 13px; font-style: normal; }
+.teacher-route { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin: 18px 0 12px; }
+.teacher-route div { min-width: 0; padding: 8px 3px; border-radius: 8px; background: #edf1ef; color: #82908e; text-align: center; }
+.teacher-route div span, .teacher-route div b, .teacher-route div i { display: block; }
+.teacher-route div span { font: 800 9px "Courier New", monospace; }
+.teacher-route div b { margin: 4px 0; overflow: hidden; font-size: 11px; text-overflow: ellipsis; }
+.teacher-route div i { font-size: 9px; font-style: normal; }
+.teacher-route div.done { background: #e7f2ca; color: #46652f; }
+.teacher-route div.current { outline: 2px solid var(--sea); background: #e5f4ef; color: var(--teal); }
+.teacher-groups > section > p { margin: 0; color: #8a9997; font-size: 10px; }
 .rov-locked { min-height: 680px; display: grid; grid-template-columns: 1.05fr .95fr; align-items: center; background: #f4f8f6; }
 .rov-locked img { width: 100%; height: 100%; min-height: 680px; object-fit: cover; filter: saturate(.55) brightness(.72); }
 .rov-locked img.rov-map { object-fit: contain; background: #083a50; filter: saturate(.7) brightness(.62); }
@@ -615,6 +641,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .memory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .record-board > header { align-items: flex-start; }
   .record-stamps { grid-template-columns: 1fr; }
+  .teacher-dashboard > header { align-items: flex-start; flex-direction: column; }
+  .teacher-groups { grid-template-columns: 1fr; }
   .padlet-link { margin-left: 0; }
   .next-mission-panel { align-items: stretch; flex-direction: column; }
   .next-mission { justify-content: space-between; white-space: normal; text-align: left; }
