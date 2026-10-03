@@ -230,6 +230,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .brief-grid { padding: 50px clamp(25px, 6vw, 72px) 30px; display: grid; grid-template-columns: .9fr 1.1fr; gap: 70px; }
 .brief-grid h2 { margin: 10px 0 18px; font-size: 34px; line-height: 1.35; }
 .brief-grid p { line-height: 1.85; color: #617579; }
+.demo-showcase { margin: 10px clamp(25px, 6vw, 72px) 32px; padding: clamp(24px, 4vw, 42px); border: 1px solid #86b4e4; border-radius: 24px; background: linear-gradient(135deg, #082b59, #155ea9); color: white; box-shadow: 0 22px 55px rgba(8, 43, 89, .2); }
+.demo-showcase-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+.demo-showcase-head .eyebrow { color: #ffdc52; }
+.demo-showcase-head h2 { margin: 5px 0 8px; font-size: clamp(27px, 4vw, 42px); }
+.demo-showcase-head p:not(.eyebrow) { max-width: 720px; margin: 0; color: #d7e9fc; line-height: 1.7; }
+.demo-badge { padding: 9px 13px; border: 1px solid rgba(255, 220, 82, .55); border-radius: 999px; background: rgba(255, 220, 82, .12); color: #ffdc52; font: 800 12px "Courier New", monospace; white-space: nowrap; }
+.demo-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 28px; }
+.demo-card { min-height: 245px; padding: 20px; position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,.18); border-radius: 17px; background: rgba(255,255,255,.09); }
+.demo-card > span { color: #ffdc52; font: 900 12px "Courier New", monospace; }
+.demo-card h3 { margin: 10px 0 8px; font-size: 20px; }
+.demo-card p { margin: 0; color: #d9e9fa; font-size: 14px; line-height: 1.65; }
+.demo-task-dots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 18px; }
+.demo-task-dots i { min-height: 38px; display: grid; place-items: center; border-radius: 9px; background: rgba(255,220,82,.14); color: #ffdc52; font-style: normal; }
+.demo-rov img { width: 105px; height: 82px; position: absolute; right: 14px; bottom: 14px; border: 3px solid rgba(255,255,255,.85); border-radius: 12px; object-fit: cover; object-position: top; transform: rotate(3deg); }
+.demo-live a { display: inline-block; margin-top: 24px; padding: 10px 13px; border-radius: 9px; background: #ffdc52; color: #3f3200; font-size: 14px; font-weight: 900; text-decoration: none; }
+.demo-cert-paper { margin-top: 18px; padding: 16px 8px; border: 3px double #dfb825; background: #fffdf4; color: #082b59; text-align: center; transform: rotate(-2deg); }
+.demo-cert-paper b, .demo-cert-paper small { display: block; }
+.demo-cert-paper small { margin-top: 5px; color: #8b6c00; font-size: 8px; letter-spacing: .08em; }
 .steps { margin: 0; padding: 0; list-style: none; }
 .steps li { display: grid; grid-template-columns: 46px 1fr; gap: 15px; padding: 0 0 18px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
 .steps b { color: var(--sand); font-size: 18px; }
@@ -712,6 +730,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .inline-link { margin-top: 8px; }
 
 @media (max-width: 1000px) {
+  .demo-cards { grid-template-columns: 1fr 1fr; }
   .page-shell { grid-template-columns: 1fr; }
   .mission-rail { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; }
   .mission-rail > .eyebrow, .fragment-case, .text-button { grid-column: 1 / -1; }
@@ -722,6 +741,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 }
 
 @media (max-width: 720px) {
+  .demo-showcase { margin: 5px 20px 28px; padding: 24px 18px; }
+  .demo-showcase-head { display: block; }
+  .demo-badge { display: inline-block; margin-top: 15px; }
+  .demo-cards { grid-template-columns: 1fr; }
   .topbar { min-height: 70px; padding: 11px 15px; }
   .brand strong { font-size: 17px; }
   .brand div > span { display: none; }

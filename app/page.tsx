@@ -895,6 +895,40 @@ export default function Home() {
                   <li><b>04</b><span><strong>集齊六枚印記</strong>不必逐頁下載或上傳，即可開啟沉船結案。</span></li>
                 </ol>
               </div>
+              <section className="demo-showcase" aria-labelledby="demo-title">
+                <div className="demo-showcase-head">
+                  <div>
+                    <p className="eyebrow">WEB DEMO 展示區</p>
+                    <h2 id="demo-title">三分鐘看懂整套解密課程</h2>
+                    <p>展示模式只介紹網站亮點，不會改變任何小組的答案、場次或過關紀錄。</p>
+                  </div>
+                  <span className="demo-badge">LIVE LEARNING DEMO</span>
+                </div>
+                <div className="demo-cards">
+                  <article className="demo-card demo-missions">
+                    <span>01</span><h3>六關循序解密</h3>
+                    <p>影像偵察、沉船故事、考古工具、ROV、摩斯電報與文物鑑識。</p>
+                    <div className="demo-task-dots" aria-label="六項學習任務">
+                      {tasks.map((task) => <i key={task.id} title={task.label}>{task.icon}</i>)}
+                    </div>
+                  </article>
+                  <article className="demo-card demo-rov">
+                    <span>02</span><h3>一次一組操作 ROV</h3>
+                    <p>四組依固定路線輪轉，抽籤後觀察遺物線索，配對正確沉船才能過關。</p>
+                    <img src="/underwater-exploration.png" alt="ROV沉船定位任務地圖縮圖" />
+                  </article>
+                  <article className="demo-card demo-live">
+                    <span>03</span><h3>教師即時掌握進度</h3>
+                    <p>另一台電腦可查看四組隊名、成員、目前關卡與完成數，並開啟新活動場次。</p>
+                    <a href="/teacher">開啟教師專用頁面</a>
+                  </article>
+                  <article className="demo-card demo-certificate">
+                    <span>04</span><h3>完成後下載證書</h3>
+                    <p>六關與最終考驗全數通過後，能下載個人 PDF、PNG 或一鍵取得全組證書。</p>
+                    <div className="demo-cert-paper"><b>考驗合格證書</b><small>CERTIFICATE OF COMPLETION</small></div>
+                  </article>
+                </div>
+              </section>
               <div className="rotation-table-wrap">
                 <p className="eyebrow">四組輪轉表｜每輪15分鐘</p>
                 <h2>一次只有一組進行ROV</h2>
