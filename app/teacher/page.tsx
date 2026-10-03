@@ -168,6 +168,11 @@ export default function TeacherPage() {
                   <span>{groupName}</span>
                   <strong>{progress?.teamName || "尚未命名"}</strong>
                   <small><b>成員：</b>{progress?.members || "等待學生填寫"}</small>
+                  {completedTasks.length === 6 ? (
+                    <div style={{ marginTop: "6px", color: "#166534", fontWeight: 800, fontSize: "12px" }}>
+                      🏆 已完成 6 關解密（已解鎖專屬證書）
+                    </div>
+                  ) : null}
                 </div>
                 <b>{completedTasks.length}<i>／6</i></b>
               </div>

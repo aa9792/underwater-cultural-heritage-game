@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import CertificateStudio from "./CertificateStudio";
+import { playSuccessChime, playVictoryFanfare, playMorseSequence } from "./audio";
 
 type Answers = Record<string, string>;
 const tasks = [
@@ -198,6 +200,27 @@ export default function Home() {
   const [shuffledToolCards, setShuffledToolCards] = useState([...toolMemoryCards]);
   const [syncStatus, setSyncStatus] = useState("");
   const [sessionNumber, setSessionNumber] = useState<number | null>(null);
+  const [morsePlaying, setMorsePlaying] = useState(false);
+  const morseCancelRef = useRef<(() => void) | null>(null);
+
+  const toggleMorseAudio = () => {
+    if (morsePlaying) {
+      if (morseCancelRef.current) morseCancelRef.current();
+      morseCancelRef.current = null;
+      setMorsePlaying(false);
+      return;
+    }
+    setMorsePlaying(true);
+    morseCancelRef.current = playMorseSequence(
+      "... --- ... / ... .. -. -.- .. -. --.",
+      undefined,
+      () => {
+        setMorsePlaying(false);
+        morseCancelRef.current = null;
+      }
+    );
+  };
+
   const audioRef = useRef<{
     context: AudioContext;
     master: GainNode;
@@ -385,6 +408,7 @@ export default function Home() {
 
   useEffect(() => {
     return () => {
+      if (morseCancelRef.current) morseCancelRef.current();
       if (!audioRef.current) return;
       audioRef.current.timers.forEach((timer) => window.clearInterval(timer));
       audioRef.current.sources.forEach((source) => {
@@ -611,6 +635,7 @@ export default function Home() {
     const nextCompleted = completed.includes(currentTask.id) ? completed : [...completed, currentTask.id];
     setCompleted(nextCompleted);
     void syncGroupProgress(nextCompleted);
+    playSuccessChime();
     setMessage(`任務完成！你們取得「${currentTask.fragment}」檔案碎片，請按下方按鈕前往下一關。`);
   };
 
@@ -930,6 +955,10 @@ export default function Home() {
                 <span>證據鎖 01</span>
                 <h3>從九個選項中，選出影像裡確實存在的六項證據</h3>
                 <p>多選或少選都無法通過檢核。</p>
+                <div className="evidence-count-badge">
+                  已選取 <b>{(answers.imageObjects ? answers.imageObjects.split("|").filter(Boolean).length : 0)}</b> / 6 項證據
+                  {(answers.imageObjects ? answers.imageObjects.split("|").filter(Boolean).length : 0) === 6 ? "（已選滿 6 項，請完成下方題目後進行檢核）" : "（需選滿 6 項影像中真實存在的證據）"}
+                </div>
               </div>
               <EvidenceSelect
                 value={answers.imageObjects ?? ""}
@@ -1020,6 +1049,25 @@ export default function Home() {
               <div className={`memory-status ${matchedToolPairs.length === 6 ? "complete" : ""}`}>
                 {matchedToolPairs.length === 6 ? "記憶鎖已解除！請完成第二階段的人員任務配對。" : "提示：名稱卡與用途卡的角標類型不同，先記住它們的位置。"}
               </div>
+              <div style={{ textAlign: "center", margin: "10px 0 16px" }}>
+                <button
+                  type="button"
+                  className="reshuffle-button"
+                  onClick={() => {
+                    setShuffledToolCards((cards) => {
+                      const shuffled = [...cards];
+                      for (let i = shuffled.length - 1; i > 0; i--) {
+                        const j = Math.floor(Math.random() * (i + 1));
+                        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+                      }
+                      return shuffled;
+                    });
+                    setOpenToolCards([]);
+                  }}
+                >
+                  🔄 重新洗牌卡片
+                </button>
+              </div>
               <div className="matching-header">
                 <span>PERSONNEL MATCHING LOCK</span>
                 <h2>第二階段｜人員任務配對</h2>
@@ -1058,6 +1106,41 @@ export default function Home() {
                 <h2>抽籤沉船辨識任務</h2>
                 <p>由小組抽出一張號碼籤，填入號碼；再操作ROV尋找線索，自行判斷對應的沉船名稱。兩者完全相符才能過關。</p>
               </div>
+              <details className="ship-reference-drawer">
+                <summary>🚢 查看六大沉船特徵線索速查手冊（點擊展開 / 收合）</summary>
+                <div className="ship-guide-grid">
+                  <div className="ship-guide-card">
+                    <strong>1號籤：博卡喇汽輪</strong>
+                    <span>1892年｜澎湖姑婆嶼｜颱風觸礁</span>
+                    <small>線索：絲綢、茶葉、硬幣、乘客用品</small>
+                  </div>
+                  <div className="ship-guide-card">
+                    <strong>2號籤：山藤丸號</strong>
+                    <span>二戰時期｜澎湖海域｜運輸途中觸礁</span>
+                    <small>線索：船體零件、餐具、軍用品</small>
+                  </div>
+                  <div className="ship-guide-card">
+                    <strong>3號籤：綠島一號</strong>
+                    <span>19世紀中葉｜綠島外海｜原因仍在研究</span>
+                    <small>線索：錢幣、法國酒瓶、中西陶瓷、橄欖種子</small>
+                  </div>
+                  <div className="ship-guide-card">
+                    <strong>4號籤：廣丙艦</strong>
+                    <span>清末1895年｜澎湖海域｜暴風雨撞上暗礁</span>
+                    <small>線索：銅製品、砲彈、日式青花瓷片、白釉瓷盤</small>
+                  </div>
+                  <div className="ship-guide-card">
+                    <strong>5號籤：蘇布倫號</strong>
+                    <span>1901年｜馬祖東引海域｜濃霧視線不良觸礁</span>
+                    <small>線索：船體零件與約800噸不明貨物</small>
+                  </div>
+                  <div className="ship-guide-card">
+                    <strong>6號籤：將軍一號</strong>
+                    <span>清代中葉｜澎湖將軍澳嶼海域｜原因仍待考證</span>
+                    <small>線索：安平壺、青花瓷、大量磚瓦材料</small>
+                  </div>
+                </div>
+              </details>
               <div className="two-columns">
                 <Field label="抽到的號碼" value={answers.rovDrawNumber ?? ""} onChange={(v) => update("rovDrawNumber", normalizeDrawNumber(v).replace(/[^1-6]/g, "").slice(0, 1))} placeholder="請填1～6" />
                 <Field label="判斷出的沉船名稱" value={answers.rovShipName ?? ""} onChange={(v) => update("rovShipName", v)} placeholder="請填完整沉船名稱" />
@@ -1090,9 +1173,43 @@ export default function Home() {
                 <b>... --- ...</b>
                 <b>... .. -. -.- .. -. --.</b>
               </div>
+              <div className="morse-audio-controls">
+                <button
+                  type="button"
+                  className={`morse-play-btn ${morsePlaying ? "playing" : ""}`}
+                  onClick={toggleMorseAudio}
+                >
+                  <span>{morsePlaying ? "■ 停止播放電報音" : "🔊 播放電報聲音 (SOS · SINKING)"}</span>
+                </button>
+                {morsePlaying ? (
+                  <div className="morse-visualizer" aria-label="摩斯音訊播放中">
+                    <i /><i /><i /><i /><i />
+                  </div>
+                ) : null}
+              </div>
               <div className="two-columns">
-                <Field label="... --- ... 解碼" value={answers.morseSos ?? ""} onChange={(v) => update("morseSos", v)} placeholder="3個英文字母" />
-                <Field label="... .. -. -.- .. -. --. 解碼" value={answers.morseSinking ?? ""} onChange={(v) => update("morseSinking", v)} placeholder="7個英文字母" />
+                <div>
+                  <Field
+                    label="... --- ... 解碼"
+                    value={answers.morseSos ?? ""}
+                    onChange={(v) => update("morseSos", v.toUpperCase().trim())}
+                    placeholder="3個英文字母"
+                  />
+                  {answers.morseSos?.trim().toUpperCase() === "SOS" ? (
+                    <span className="input-correct-tag">✓ 正確！SOS 代表求救信號</span>
+                  ) : null}
+                </div>
+                <div>
+                  <Field
+                    label="... .. -. -.- .. -. --. 解碼"
+                    value={answers.morseSinking ?? ""}
+                    onChange={(v) => update("morseSinking", v.toUpperCase().trim())}
+                    placeholder="7個英文字母"
+                  />
+                  {answers.morseSinking?.trim().toUpperCase() === "SINKING" ? (
+                    <span className="input-correct-tag">✓ 正確！SINKING 代表船隻正在下沉</span>
+                  ) : null}
+                </div>
               </div>
               <Question title="整段訊息表示什麼狀況？">
                 <Choice value={answers.morseMeaning ?? ""} answer="船隻正在下沉並發出求救" options={["船隻正在下沉並發出求救", "船隻已平安抵達港口", "船員發現一座新島嶼"]} onChange={(v) => update("morseMeaning", v)} />
@@ -1180,7 +1297,7 @@ export default function Home() {
           )}
 
           {active === "final" && !finalLocked && (
-            <FinalPage completed={completed} answers={answers} update={update} downloadPage={downloadPage} navigate={navigate} />
+            <FinalPage completed={completed} answers={answers} update={update} downloadPage={downloadPage} navigate={navigate} sessionNumber={sessionNumber} />
           )}
         </article>
       </section>
@@ -1248,6 +1365,14 @@ function RecordBoard({
           <button className="primary" onClick={() => navigate("final")}>六關完成，開啟最終檔案</button>
         )}
       </div>
+      {completedCount === 6 ? (
+        <div className="record-cert-banner">
+          <span>🏆 全數考驗已通過</span>
+          <strong>六枚深海檔案碎片已全部歸檔！</strong>
+          <p>調查隊成員已具備水下文化資產守護資格，請前往最終檔案完成結案並領取合格證書。</p>
+          <button className="primary" onClick={() => navigate("final")}>前往領取 榮譽調查員合格證書 →</button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1287,12 +1412,14 @@ function FinalPage({
   update,
   downloadPage,
   navigate,
+  sessionNumber,
 }: {
   completed: string[];
   answers: Answers;
   update: (key: string, value: string) => void;
   downloadPage: (id: string) => void;
   navigate: (id: string) => void;
+  sessionNumber?: number | null;
 }) {
   const allDone = completed.length === tasks.length;
   const finalCorrect =
@@ -1300,34 +1427,97 @@ function FinalPage({
     (answers.finalEvidence?.trim().length ?? 0) >= 10 &&
     (answers.finalPledge?.trim().length ?? 0) >= 8;
 
+  const [fanfarePlayed, setFanfarePlayed] = useState(false);
+
+  useEffect(() => {
+    if (finalCorrect && !fanfarePlayed) {
+      playVictoryFanfare();
+      setFanfarePlayed(true);
+    }
+  }, [finalCorrect, fanfarePlayed]);
+
   return (
     <>
       <div className="final-hero">
-        <p className="eyebrow">FINAL ARCHIVE</p>
+        <p className="eyebrow">FINAL ARCHIVE & CERTIFICATE</p>
         <h1>{allDone ? "六枚碎片已歸檔" : "檔案仍不完整"}</h1>
-        <p>{allDone ? "運用全部證據，完成最後一份沉船身分報告。" : `還缺 ${tasks.length - completed.length} 枚碎片，返回未完成的分頁繼續調查。`}</p>
+        <p>
+          {allDone
+            ? "運用全部證據，完成最後一份沉船身分報告，即可正式領取專屬合格證書！"
+            : `還缺 ${tasks.length - completed.length} 枚碎片，返回未完成的分頁繼續調查。`}
+        </p>
         <div className="final-fragments">
-          {tasks.map((task) => <span key={task.id} className={completed.includes(task.id) ? "lit" : ""}>{completed.includes(task.id) ? task.icon : "?"}<small>{task.fragment}</small></span>)}
+          {tasks.map((task) => (
+            <span key={task.id} className={completed.includes(task.id) ? "lit" : ""}>
+              {completed.includes(task.id) ? task.icon : "?"}
+              <small>{task.fragment}</small>
+            </span>
+          ))}
         </div>
       </div>
       {!allDone ? (
         <div className="locked-panel">
-          <span>⌁</span><h2>最終檔案已上鎖</h2><p>每一枚碎片都代表一種證據，不能跳過。</p>
-          <button className="primary" onClick={() => navigate(tasks.find((task) => !completed.includes(task.id))?.id ?? "image")}>前往未完成任務</button>
+          <span>⌁</span>
+          <h2>最終檔案已上鎖</h2>
+          <p>每一枚碎片都代表一種證據，不能跳過。</p>
+          <button className="primary" onClick={() => navigate(tasks.find((task) => !completed.includes(task.id))?.id ?? "image")}>
+            前往未完成任務
+          </button>
         </div>
       ) : (
         <div className="task-content">
-          <div className="case-clue"><b>結案線索</b><p>1892年、澎湖姑婆嶼海域、颱風觸礁、絲綢、茶葉、硬幣與乘客生活用品。</p></div>
-          <Question title="這些線索指向哪艘沉船？">
-            <Choice value={answers.finalShip ?? ""} answer="博卡喇汽輪" options={shipCards.map((card) => card[0])} onChange={(v) => update("finalShip", v)} />
-          </Question>
-          <Field label="列出至少三項支持判斷的證據" value={answers.finalEvidence ?? ""} onChange={(v) => update("finalEvidence", v)} multiline />
-          <Field label="寫下你們的水下文化資產守護承諾" value={answers.finalPledge ?? ""} onChange={(v) => update("finalPledge", v)} multiline placeholder="我們承諾……" />
-          <div className={`final-status ${finalCorrect ? "success" : ""}`}>{finalCorrect ? "結案成功！你們已成為水下文化資產守護隊。" : "完成船名、三項證據與守護承諾，即可結案。"}</div>
-          <div className="download-list">
-            {tasks.map((task) => <button key={task.id} onClick={() => downloadPage(task.id)}>下載「{task.fragment}」成果</button>)}
+          <div className="case-clue">
+            <b>結案線索</b>
+            <p>1892年、澎湖姑婆嶼海域、颱風觸礁、絲綢、茶葉、硬幣與乘客生活用品。</p>
           </div>
-          <a className="primary inline-link" href="https://padlet.com/" target="_blank" rel="noreferrer">帶著六份成果前往 Padlet ↗</a>
+          <Question title="這些線索指向哪艘沉船？">
+            <Choice
+              value={answers.finalShip ?? ""}
+              answer="博卡喇汽輪"
+              options={shipCards.map((card) => card[0])}
+              onChange={(v) => update("finalShip", v)}
+            />
+          </Question>
+          <Field
+            label="列出至少三項支持判斷的證據（至少10字）"
+            value={answers.finalEvidence ?? ""}
+            onChange={(v) => update("finalEvidence", v)}
+            multiline
+            placeholder="例如：1892年沉沒、澎湖姑婆嶼海域、載有絲綢、茶葉與乘客用品……"
+          />
+          <Field
+            label="寫下你們的水下文化資產守護承諾（至少8字）"
+            value={answers.finalPledge ?? ""}
+            onChange={(v) => update("finalPledge", v)}
+            multiline
+            placeholder="我們承諾……（例如：發現疑似水下文化資產時原地拍照記錄並通報，絕不私自搬動破壞）"
+          />
+          <div className={`final-status ${finalCorrect ? "success" : ""}`}>
+            {finalCorrect
+              ? "🎉 恭喜結案成功！全隊已通過考驗，正式獲頒水下文化資產榮譽守護隊證書。"
+              : "完成船名、三項證據與守護承諾，即可解鎖合格證書。"}
+          </div>
+
+          {/* Certificate Studio: Unlocked when finalCorrect is true */}
+          {finalCorrect && (
+            <CertificateStudio
+              group={answers.teamGroup ?? ""}
+              teamName={answers.teamName ?? ""}
+              members={answers.members ?? ""}
+              sessionNumber={sessionNumber}
+            />
+          )}
+
+          <div className="download-list" style={{ marginTop: "32px" }}>
+            {tasks.map((task) => (
+              <button key={task.id} onClick={() => downloadPage(task.id)}>
+                下載「{task.fragment}」分頁紀錄
+              </button>
+            ))}
+          </div>
+          <a className="primary inline-link" href="https://padlet.com/" target="_blank" rel="noreferrer">
+            帶著成果前往 Padlet ↗
+          </a>
         </div>
       )}
     </>
