@@ -24,7 +24,7 @@ const calibrationSteps = ["左搖桿往右", "左搖桿往前", "右搖桿往下
 export default function RovSimulator({ onComplete }: { onComplete?: (zone: string) => void }) {
   const [zone, setZone] = useState(-1);
   const [light, setLight] = useState(false);
-  const [hud, setHud] = useState({ depth: 0, heading: 0, warning: "" });
+  const [hud, setHud] = useState({ depth: 0, heading: 0, warning: "", pitch: 0, altitude: 0, hover: true });
   const [hint, setHint] = useState(0);
   const [message, setMessage] = useState("");
   const [shots, setShots] = useState<Shot[]>([]);
@@ -34,12 +34,12 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
   const canvas = useRef<HTMLCanvasElement>(null);
   const position = useRef<Position>({ x: 0, z: 0, depth: 0, yaw: 0 });
   const aim = useRef<{ cell: string; distance: number } | null>(null);
-  const keys = useRef(new Set<string>());
-  const stick = useRef({ x: 0, y: 0 });
+  const calibrationActive = useRef(false);
   const lamp = useRef(false);
   const gamepadActions = useRef({ photo: false, light: false });
   const photoAction = useRef<() => void>(() => {});
   const area = zones[zone];
+  calibrationActive.current = calibration !== null;
 
   function calibrate() {
     const pad = navigator.getGamepads?.().find(Boolean);
@@ -74,8 +74,6 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
 
   function launch(index: number) {
     position.current = { x: 0, z: 0, depth: 0, yaw: 0 };
-    keys.current.clear();
-    stick.current = { x: 0, y: 0 };
     lamp.current = false;
     aim.current = null;
     setLight(false);
@@ -121,17 +119,8 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
     let frame = 0;
     let last = 0;
     let report = 0;
-    const key = (event: KeyboardEvent) => {
-      if (!surface.parentElement?.contains(document.activeElement)) return;
-      if (!["w","a","s","d","q","e","l","p","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(event.key.toLowerCase().length === 1 ? event.key.toLowerCase() : event.key)) return;
-      event.preventDefault();
-      const k = event.key.toLowerCase();
-      if (event.type === "keyup") keys.current.delete(k);
-      else if (k === "l" && !event.repeat) toggleLight();
-      else if (k === "p" && !event.repeat) photoAction.current();
-      else keys.current.add(k);
-    };
-    const clear = () => { keys.current.clear(); stick.current = {x: 0, y: 0}; };
+    let impactUntil = 0;
+    let contact = false;
     const shot = (time: number) => {
       const dt = Math.min(.045, (time - (last || time)) / 1000);
       last = time;
@@ -145,24 +134,39 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
         const value = ((pad?.axes[binding.index] ?? binding.center) - binding.center) * binding.sign;
         return Math.abs(value) > .18 ? value : 0;
       };
-      const pressed = (k: string) => Number(keys.current.has(k));
-      const yaw = control(0,axis(0)) + stick.current.x + pressed("d") + pressed("arrowright") - pressed("a") - pressed("arrowleft");
-      const thrust = control(1,-axis(1)) - stick.current.y + pressed("w") + pressed("arrowup") - pressed("s") - pressed("arrowdown");
-      const dive = control(2,axis(3)) + pressed("e") - pressed("q") + Number(!!pad?.buttons[7]?.pressed) - Number(!!pad?.buttons[6]?.pressed);
-      const pitch = Math.max(-.18, Math.min(.38, .17 + (profile ? 0 : axis(2)) * .22));
+      const driving = !!pad && !calibrationActive.current && !document.hidden && document.hasFocus();
+      const yaw = driving ? control(0, axis(0)) : 0;
+      const thrust = driving ? control(1, -axis(1)) : 0;
+      const dive = driving ? control(2, axis(3)) + Number(!!pad?.buttons[7]?.pressed) - Number(!!pad?.buttons[6]?.pressed) : 0;
+      const pitch = Math.max(-.18, Math.min(.38, .17 + (driving && !profile ? axis(2) : 0) * .22));
+      const hover = !yaw && !thrust && !dive;
       p.yaw += Math.max(-1, Math.min(1, yaw)) * dt * 1.35;
       const nx = p.x + Math.sin(p.yaw) * Math.max(-1, Math.min(1, thrust)) * dt * 4.6;
       const nz = p.z + Math.cos(p.yaw) * Math.max(-1, Math.min(1, thrust)) * dt * 4.6;
-      const nd = Math.max(0, Math.min(bed(nx, nz) - .8, p.depth + Math.max(-1, Math.min(1, dive)) * dt * 2.8));
-      const clearance = Math.min(...rocks.map(rock => Math.max(Math.hypot(nx-rock.x,nz-rock.z)-rock.size,bed(rock.x,rock.z)-nd-rock.size)));
-      const hullClearance = Math.max(Math.hypot(nx-wx,nz-wz)-5, bed(wx,wz)-nd-4);
-      if (Math.min(clearance,hullClearance) > .65 || nd < p.depth) { p.x = nx; p.z = nz; p.depth = nd; }
-      else if (thrust || dive) p.depth = Math.min(p.depth, nd);
+      const nd = Math.max(0, p.depth + Math.max(-1, Math.min(1, dive)) * dt * 2.8);
+      const obstacles = (x: number, z: number, d: number) => Math.min(
+        Math.max(Math.hypot(x-wx,z-wz)-5, bed(wx,wz)-d-4),
+        ...rocks.map(rock => Math.max(Math.hypot(x-rock.x,z-rock.z)-rock.size,bed(rock.x,rock.z)-d-rock.size)),
+      );
+      const clearance = obstacles(p.x,p.z,p.depth);
+      const nextClearance = obstacles(nx,nz,nd);
+      const floorContact = nd > bed(nx,nz)-.8 && (dive > 0 || !!thrust);
+      const objectContact = nextClearance < .65 && nextClearance < clearance && (!!thrust || dive > 0);
+      const hit = floorContact || objectContact;
+      if (hit && !contact) {
+        impactUntil = time + 850;
+        void pad?.vibrationActuator?.playEffect("dual-rumble", {
+          duration: 210, startDelay: 0, strongMagnitude: .85, weakMagnitude: .65,
+        }).catch(() => {});
+      }
+      contact = hit;
+      if (!hit) { p.x = nx; p.z = nz; p.depth = nd; }
+      else if (dive < 0) p.depth = nd;
       const heading = (Math.round(p.yaw / R) % 360 + 360) % 360;
       const gap = bed(p.x,p.z)-p.depth;
-      const warning = gap < 2.7 ? "海床太近，請上浮" : Math.min(clearance,hullClearance) < 2.8 ? "前方有礁石或船體，請減速轉向" : "";
+      const warning = time < impactUntil ? "碰撞！停止推進，後退或上浮" : gap < 2.7 ? "海床太近，請上浮" : clearance < 2.8 ? "靠近礁石或船體，請減速" : "";
       if (time - report > 100) {
-        setHud({depth:p.depth, heading, warning});
+        setHud({depth:p.depth, heading, warning, pitch:Math.round(pitch/R), altitude:gap, hover});
         setControllerStatus(pad ? `手把已連線${profile ? "｜已校正" : ""} · 前後 ${Math.round(thrust*100)}% · 升降 ${Math.round(dive*100)}%` : "尚未讀到手把");
         report = time;
       }
@@ -252,20 +256,14 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
       ctx.textAlign="center";ctx.fillText("＋",W/2,H/2+6);
       if(best){const target=best as {cell:string;distance:number};ctx.fillText(target.cell+" · "+target.distance.toFixed(1)+" m",W/2,H/2+37);}
       const actions={photo:!!pad?.buttons[0]?.pressed,light:!!pad?.buttons[1]?.pressed};
-      if(actions.photo&&!gamepadActions.current.photo)photoAction.current();
-      if(actions.light&&!gamepadActions.current.light)toggleLight();
+      if(driving&&actions.photo&&!gamepadActions.current.photo)photoAction.current();
+      if(driving&&actions.light&&!gamepadActions.current.light)toggleLight();
       gamepadActions.current=actions;
       frame=requestAnimationFrame(shot);
     };
-    window.addEventListener("keydown",key);
-    window.addEventListener("keyup",key);
-    window.addEventListener("blur",clear);
     frame=requestAnimationFrame(shot);
     return ()=>{
       cancelAnimationFrame(frame);
-      window.removeEventListener("keydown",key);
-      window.removeEventListener("keyup",key);
-      window.removeEventListener("blur",clear);
       clear();
     };
   }, [area,zone]);
@@ -276,27 +274,33 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
       <p>選擇探索區域。每次從水面出發，先看方位與深度提示，再下潛搜尋。</p>
       <div className="rov-zones">{zones.map(([name],i)=><button type="button" key={name} onClick={()=>launch(i)}>區域 {i+1}｜{name}</button>)}</div>
     </> : <>
-      <div className="rov-monitor" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget)){keys.current.clear();}}}>
-        <canvas ref={canvas} width={960} height={520} tabIndex={0} aria-label="ROV 即時視野。方向鍵航行，E 下潛，Q 上浮，L 開關燈，P 拍照。" />
-        <div className="rov-hud"><b>水深 {hud.depth.toFixed(1)} m</b><b>方位 {String(hud.heading).padStart(3,"0")}° {["北","東北","東","東南","南","西南","西","西北"][Math.round(hud.heading/45)%8]}</b></div>
-        {hud.warning&&<strong className="rov-warning" role="alert">{hud.warning}</strong>}
-        <div className="rov-controls">
-          <button type="button" className="rov-stick" onPointerDown={event=>{event.currentTarget.setPointerCapture(event.pointerId);}} onPointerMove={event=>{
-            if(!event.currentTarget.hasPointerCapture(event.pointerId))return;
-            const rect=event.currentTarget.getBoundingClientRect();
-            stick.current={x:Math.max(-1,Math.min(1,2*(event.clientX-rect.left)/rect.width-1)),y:Math.max(-1,Math.min(1,2*(event.clientY-rect.top)/rect.height-1))};
-            event.currentTarget.style.setProperty("--stick-x",stick.current.x*23+"px");
-            event.currentTarget.style.setProperty("--stick-y",stick.current.y*23+"px");
-          }} onLostPointerCapture={event=>{stick.current={x:0,y:0};event.currentTarget.style.removeProperty("--stick-x");event.currentTarget.style.removeProperty("--stick-y");}}>航行搖桿</button>
-          {([["上浮","q"],["下潛","e"]] as const).map(([label,key])=><button type="button" key={key} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);keys.current.add(key);}} onLostPointerCapture={()=>keys.current.delete(key)} onKeyDown={e=>{if(e.key===" "||e.key==="Enter")keys.current.add(key);}} onKeyUp={()=>keys.current.delete(key)}>{label}</button>)}
-          <button type="button" aria-pressed={light} onClick={toggleLight}>探照燈 {light?"開":"關"}</button>
-          <button type="button" onClick={()=>photoAction.current()}>拍照</button>
+      <div className={`rov-monitor rov-console ${hud.warning.startsWith("碰撞") ? "rov-impact" : ""}`}>
+        <div className="rov-camera">
+          <canvas ref={canvas} width={960} height={520} aria-label="ROV 即時水下影像" />
+          <span className="rov-camera-label">水下影像 · CAM 01</span>
+          {hud.warning && <strong className="rov-warning" role="alert">{hud.warning}</strong>}
         </div>
+        <aside className="rov-instruments" aria-label="航行儀表">
+          <div className="rov-attitude" aria-label={`攝影機下視 ${hud.pitch} 度`}>
+            <span className="rov-horizon" style={{ transform: `translateY(${hud.pitch}px)` }} />
+            <span className="rov-reticle">─⌃─</span>
+          </div>
+          <small>攝影機俯角 {hud.pitch}°</small>
+          <dl><div><dt>水深</dt><dd>{hud.depth.toFixed(1)} m</dd></div><div><dt>距海床</dt><dd>{hud.altitude.toFixed(1)} m</dd></div></dl>
+          <div className="rov-compass" aria-label={`方位 ${hud.heading} 度`}>
+            <div className="rov-compass-ring" style={{ transform: `rotate(${-hud.heading}deg)` }}>
+              <span>北</span><span>東</span><span>南</span><span>西</span>
+            </div>
+            <output>{String(hud.heading).padStart(3,"0")}°</output>
+          </div>
+          <strong>{hud.hover ? "懸停" : "航行中"}</strong>
+          <small>探照燈 {light ? "開" : "關"} · 照片 {shots.length}／2</small>
+        </aside>
       </div>
       <p>{controllerStatus}</p>
       <button type="button" onClick={calibrate}>{calibration ? "記錄這個方向" : "手把校正"}</button>
       {calibration ? <p role="status">請把「{calibrationSteps[calibration.bindings.length]}」推到底並保持，再用滑鼠點上方按鈕。</p> : <p>開始校正前，先放開兩支搖桿和扳機。</p>}
-      <p>拖曳搖桿前後航行、左右旋轉一整圈。鍵盤方向鍵或 WASD，Q 上浮、E 下潛。標準實體手把左搖桿航行與轉向，右搖桿往下下潛、往上上浮，A 拍照、B 開關燈。</p>
+      <p>左搖桿航行與轉向，右搖桿向下下潛、向上上浮。兩支搖桿與扳機放開即可定點懸停。A 拍照，B 開關燈。</p>
       <p>提示：{hint===0?`沿 ${Math.round(area[1]/45)*45}° 附近扇形搜尋，先下潛至約 ${area[2]-5} m。`:hint===1?`以投放點為起點，搜索 ${area[1]}° 附近、離投放點約 ${Math.round(area[3]/10)*10} m 的海床。`:"找到船體後，沿外側搜尋金色探方，開燈觀察。將有文物的格子置於準星中央，保持適當距離拍照。"}</p>
       <button type="button" onClick={()=>setHint(Math.min(2,hint+1))}>下一個提示</button>{" "}
       <button type="button" onClick={()=>{if(window.confirm("返回區域選擇？本次尚未下載的照片會清除。"))setZone(-1);}}>返回區域選擇</button>

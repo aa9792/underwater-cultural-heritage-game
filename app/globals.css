@@ -242,6 +242,34 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .rov-zones a { color:#ffdf79; }
 .rov-zones img, .rov-monitor canvas { display:block; width:100%; height:auto; }
 .rov-monitor { position:relative; background:#031221; border:2px solid #486885; border-radius:12px; overflow:hidden; }
+.rov-console { display:grid; grid-template-columns:minmax(0,1fr) minmax(135px,20%); background:#020b14; }
+.rov-camera { position:relative; min-width:0; align-self:center; }
+.rov-camera-label { position:absolute; left:12px; bottom:12px; padding:4px 8px; background:#031221dd; color:#dbfbff; font-size:13px; }
+.rov-camera .rov-warning { position:absolute; top:12%; left:8%; right:8%; text-align:center; }
+.rov-console.rov-impact { border-color:#ff6b52; box-shadow:inset 0 0 0 2px #ff6b52; }
+.rov-instruments { display:grid; justify-items:center; align-content:center; gap:8px; padding:12px 8px; background:#10191e; border-left:1px solid #486885; text-align:center; min-width:0; }
+.rov-instruments small { color:#d1e7ee; }
+.rov-instruments dl { margin:0; width:100%; padding:7px 0; border-block:1px solid #51636c; font-variant-numeric:tabular-nums; }
+.rov-instruments dl div { display:flex; justify-content:space-between; flex-wrap:wrap; gap:2px 6px; }
+.rov-instruments dd { margin:0; font-weight:700; color:#a5ecf5; }
+.rov-attitude,.rov-compass { width:min(108px,100%); aspect-ratio:1; border-radius:50%; border:2px solid #849ba9; position:relative; overflow:hidden; }
+.rov-attitude { background:#285989; }
+.rov-horizon { position:absolute; inset:50% 0 -30%; border-top:2px solid #dcf8ff; background:#5e633d; }
+.rov-reticle { position:absolute; inset:0; display:grid; place-items:center; color:#ffdc52; font-size:23px; }
+.rov-compass { background:#050e15; display:grid; place-items:center; }
+.rov-compass::after { content:""; position:absolute; top:4px; left:calc(50% - 5px); border:5px solid transparent; border-top:8px solid #ff825a; }
+.rov-compass-ring { position:absolute; inset:6px; border-radius:50%; border:2px dotted #60808e; }
+.rov-compass-ring span { position:absolute; font-size:.75rem; }
+.rov-compass-ring span:nth-child(1) { top:4px; left:calc(50% - .375rem); }
+.rov-compass-ring span:nth-child(2) { right:2px; top:calc(50% - .5rem); }
+.rov-compass-ring span:nth-child(3) { bottom:3px; left:calc(50% - .375rem); }
+.rov-compass-ring span:nth-child(4) { left:2px; top:calc(50% - .5rem); }
+.rov-compass output { color:#ffdc52; font-weight:800; font-variant-numeric:tabular-nums; }
+@media (max-width:560px) {
+  .rov-console { grid-template-columns:minmax(0,1fr); }
+  .rov-instruments { grid-template-columns:repeat(3,minmax(0,1fr)); border-left:0; border-top:1px solid #486885; }
+  .rov-attitude,.rov-compass { max-width:80px; }
+}
 .rov-hud { display:flex; flex-wrap:wrap; gap:12px; padding:10px; color:#e5fbff; font-variant-numeric:tabular-nums; }
 .rov-warning { display:block; background:#ffdc52; color:#492401; padding:7px 10px; }
 .rov-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px; }
