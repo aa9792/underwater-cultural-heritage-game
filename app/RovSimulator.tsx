@@ -154,13 +154,6 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
     const wx = Math.sin(bearing * R) * range;
     const wz = Math.cos(bearing * R) * range;
     const bed = (x: number, z: number) => 32.2 + (depth-24)*.035 + Math.sin(x * .14 + zone) * .65 + Math.cos(z * .11) * .35;
-    const rocks = Array.from({ length: 34 }, (_, j) => {
-      const angle = j * 2.399 + zone;
-      const radius = 12 + j * 2.1;
-      const x = Math.cos(angle) * radius;
-      const z = Math.sin(angle) * radius;
-      return { x, z, size: 1.4 + (j % 5) * .7 };
-    }).filter(rock => Math.hypot(rock.x - wx, rock.z - wz) > 15);
     let frame = 0;
     let last = 0;
     let report = 0;
@@ -196,7 +189,6 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       const nd = Math.max(0, p.depth + Math.max(-1, Math.min(1, dive)) * dt * 2.8);
       const obstacles = (x: number, z: number, d: number) => Math.min(
         Math.max(Math.hypot(x-wx,z-wz)-5, bed(wx,wz)-d-4),
-        ...rocks.map(rock => Math.max(Math.hypot(x-rock.x,z-rock.z)-rock.size,bed(rock.x,rock.z)-d-rock.size)),
       );
       const clearance = obstacles(p.x,p.z,p.depth);
       const nextClearance = obstacles(nx,nz,nd);
@@ -235,10 +227,19 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       ctx.fillRect(0,0,W,H);
       if (scenery.complete && scenery.naturalWidth) {
         const iw = scenery.naturalWidth, ih = scenery.naturalHeight;
-        const fraction = ((p.yaw/(2*Math.PI))%1+1)%1;
-        const offset = fraction*W*3;
-        ctx.globalAlpha = .40;
-        for(let repeat=0;repeat<2;repeat++) ctx.drawImage(scenery,0,0,iw,ih*.39,repeat*W*3-offset,0,W*3,H*.86);
+        const relative = Math.atan2(Math.sin(p.yaw-bearing*R), Math.cos(p.yaw-bearing*R));
+        const center = ((.64 + relative/(2*Math.PI))%1+1)%1;
+        const span = .29;
+        const start = ((center-span/2+1)%1)*iw;
+        const first = Math.min(iw-start,span*iw);
+        const width = W*first/(span*iw);
+        const near = Math.max(0,Math.min(1,(36-Math.hypot(p.x-wx,p.z-wz))/16));
+        const submerged = Math.max(0,Math.min(1,p.depth/25));
+        const cropY = ih*(.04+submerged*.16);
+        const cropHeight = ih*(.34+submerged*.45);
+        ctx.globalAlpha = submerged*(.55 + .45*near)*(lit ? 1 : .77);
+        ctx.drawImage(scenery,start,cropY,first,cropHeight,0,0,width,H);
+        if(width<W-.01) ctx.drawImage(scenery,0,cropY,span*iw-first,cropHeight,width,0,W-width,H);
         ctx.globalAlpha = 1;
       }
       const project = (x: number,y: number,z: number) => {
@@ -262,42 +263,10 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
           if(edge){ctx.strokeStyle=edge;ctx.lineWidth=2;ctx.stroke();}
         }});
       }
-      const tones = [[114,105,83],[61,75,78],[80,102,83],[80,85,82],[62,74,80],[103,96,74]];
-      const tone = tones[zone];
-      for(let i=-16;i<=16;i++) for(let j=-16;j<=16;j++){
-        const step=2, gx=Math.floor(p.x/step)+i, gz=Math.floor(p.z/step)+j;
-        const x=gx*step,z=gz*step;
-        const texture=Math.sin(gx*.9+Math.sin(gz*.7)*2)*8+Math.sin(gx*29.3+gz*17.7)*7;
-        const lighting=lit?Math.max(0,17-Math.hypot(x-p.x,z-p.z)*1.2):0;
-        const color=`rgb(${tone.map(v=>Math.round(v+texture+lighting)).join(",")})`;
-        polygon([[x,bed(x,z),z],[x+step,bed(x+step,z),z],[x+step,bed(x+step,z+step),z+step],[x,bed(x,z+step),z+step]],color);
-        const q=project(x+.47,bed(x+.47,z+.7)-.02,z+.7);
-        if(q&&q.v<15)objects.push({v:q.v-.02,draw:()=>{
-          ctx.globalAlpha=.25*(1-q.v/16);ctx.fillStyle=(gx+gz)%2?"#d0bc93":"#162a2c";
-          const size=Math.min(9,13/q.v);
-          ctx.beginPath();ctx.ellipse(q.x,q.y,size,size*.45,.2,0,Math.PI*2);ctx.fill();
-        }});
-      }
-      for(const rock of rocks){
-        const {x,z,size}=rock,y=bed(x,z);
-        const summit:[number,number,number]=[x+size*.18,y-size*1.6,z+size*.18];
-        const rim:[number,number,number][]=Array.from({length:8},(_,k)=>{
-          const a=k*Math.PI/4, r=size*(.82+.18*Math.sin(k*4+x));
-          return [x+Math.cos(a)*r,y-.15,z+Math.sin(a)*r];
-        });
-        rim.forEach((point,k)=>polygon([point,rim[(k+1)%rim.length],summit],["#546469","#46585d","#3d4b51","#677479"][k%4]));
-      }
-      const y=bed(wx,wz), bow=5+zone*.6, beam=1.8+(zone%3)*.45;
-      polygon([[wx-bow,y-3,wz],[wx-bow+2,y-.4,wz+beam],[wx+bow-2,y-.4,wz+beam],[wx+bow,y-3,wz],[wx+bow-2,y-3,wz-beam],[wx-bow+2,y-3,wz-beam]],"#715047","#a58464");
-      polygon([[wx-bow,y-3,wz],[wx+bow,y-3,wz],[wx+bow-2,y-2.8,wz-beam],[wx-bow+2,y-2.8,wz-beam]],"#433531");
-      for(let i=-3;i<=3;i++){
-        const x=wx+i*1.15, h=1.3+((i+zone+4)%3)*.6;
-        polygon([[x,y-3,wz-.7],[x+.55,y-3,wz-.7],[x+.55,y-3-h,wz-.7],[x,y-3-h,wz-.7]],"#987760");
-      }
       let best: { cell:string; distance:number; score:number } | null=null;
       cells.forEach((cell,index)=>{
         const x=wx+5+(index%3)*2,z=wz+4-Math.floor(index/3)*2,d=bed(x+1,z+1)-.07;
-        polygon([[x,d,z],[x+2,d,z],[x+2,d,z+2],[x,d,z+2]],"#44666a","#f2cd74");
+        if (lit) polygon([[x,d,z],[x+2,d,z],[x+2,d,z+2],[x,d,z+2]],"transparent","#f2cd74");
         const q=project(x+1,d,z+1);
         const clueIndex=evidence.findIndex(n=>n===index);
         const hasEvidence=clueIndex>=0;
