@@ -5,17 +5,6 @@ export function ClassroomGuide({ missionLink }: { missionLink: React.ReactNode }
     <h1>一張沉船影像能告訴我們什麼？</h1>
     <p>從水下影像提出假設，再用航行紀錄、儀器與文物位置檢驗推論。這份教材可直接投影，也可作為學生的課前閱讀與課後複習。</p>
     <section>
-      <h2>三小時課程流程</h2>
-      <p>12 位高中生，4 組，每組 3 人。以下時間以開課起算。</p>
-      <ul>
-        <li><strong>0–20 分鐘｜開場。</strong>投影 A-01，區分觀察與推論。示範原地記錄與 ROV 操作，再請各組到網頁登記。</li>
-        <li><strong>20–120 分鐘｜四輪分站。</strong>第 20、45、70、100 分鐘開始各輪，每輪操作 20 分鐘。中間安排換站，第三輪後休息。一次只有一組操作 ROV。</li>
-        <li><strong>120–140 分鐘｜補做。</strong>查看小組紀錄板，補齊六枚碎片。</li>
-        <li><strong>140–165 分鐘｜結案。</strong>在網頁判讀沉船、列出證據、寫下守護承諾，通過後下載證書。</li>
-        <li><strong>165–180 分鐘｜分享。</strong>各組說明最有說服力的證據，並清點教具。</li>
-      </ul>
-    </section>
-    <section>
       <h2>課前觀察｜一分鐘看現場</h2>
       <a href="/underwater-heritage.png" target="_blank" rel="noreferrer" aria-label="另開 A-01 水下影像供投影">
         <img src="/underwater-heritage.png" alt="水下考古教學示意：潛水員與 ROV 在沉船附近記錄海床上的物件" />
@@ -49,6 +38,22 @@ export function ClassroomGuide({ missionLink }: { missionLink: React.ReactNode }
       </ol>
     </section>
   </div>
+  );
+}
+
+export function CourseSchedule() {
+  return (
+    <section className="task-content classroom-guide">
+      <h2>三小時課程流程</h2>
+      <p>12 位高中生，4 組，每組 3 人。以下時間以開課起算。</p>
+      <ul>
+        <li><strong>0–20 分鐘｜開場。</strong>投影 A-01，區分觀察與推論。示範原地記錄與 ROV 操作，再請各組到網頁登記。</li>
+        <li><strong>20–120 分鐘｜四輪分站。</strong>第 20、45、70、100 分鐘開始各輪，每輪操作 20 分鐘。中間安排換站，第三輪後休息。一次只有一組操作 ROV。</li>
+        <li><strong>120–140 分鐘｜補做。</strong>查看小組紀錄板，補齊六枚碎片。</li>
+        <li><strong>140–165 分鐘｜結案。</strong>在網頁判讀沉船、列出證據、寫下守護承諾，通過後下載證書。</li>
+        <li><strong>165–180 分鐘｜分享。</strong>各組說明最有說服力的證據，並清點教具。</li>
+      </ul>
+    </section>
   );
 }
 

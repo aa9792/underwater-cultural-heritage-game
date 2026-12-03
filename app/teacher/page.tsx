@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ClassroomGuide } from "../ClassroomGuide";
+import { ClassroomGuide, CourseSchedule } from "../ClassroomGuide";
 
 type GroupProgress = {
   group: string;
@@ -33,7 +33,7 @@ export default function TeacherPage() {
   const [groups, setGroups] = useState<GroupProgress[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [teacherView, setTeacherView] = useState<"progress" | "classroom">("progress");
+  const [teacherView, setTeacherView] = useState<"progress" | "classroom" | "schedule">("progress");
   const [sessionNumber, setSessionNumber] = useState(1);
   const [startingSession, setStartingSession] = useState(false);
 
@@ -156,9 +156,10 @@ export default function TeacherPage() {
       <nav className="teacher-controls teacher-view-nav" aria-label="教師頁面分頁">
         <button type="button" aria-pressed={teacherView === "progress"} onClick={() => setTeacherView("progress")}>即時總覽</button>
         <button type="button" aria-pressed={teacherView === "classroom"} onClick={() => setTeacherView("classroom")}>課堂學習</button>
+        <button type="button" aria-pressed={teacherView === "schedule"} onClick={() => setTeacherView("schedule")}>課程流程</button>
       </nav>
       {error ? <div className="teacher-error">{error}</div> : null}
-      {teacherView === "classroom" ? (
+      {teacherView === "schedule" ? <CourseSchedule /> : teacherView === "classroom" ? (
         <ClassroomGuide missionLink={<a className="primary inline-link" href="/#briefing" target="_blank" rel="noreferrer">另開學生任務簡報</a>} />
       ) : <div className="teacher-groups">
         {groupNames.map((groupName) => {
