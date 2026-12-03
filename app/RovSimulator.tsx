@@ -18,10 +18,35 @@ const clues = [
 ] as const;
 type Position = { x: number; z: number; depth: number; yaw: number };
 type Shot = { cell: string; png: string };
+type RecordedPhoto = Shot & { zone: number };
+
+function readRovPhotos(key: string): RecordedPhoto[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+    return Array.isArray(value) ? value : [];
+  } catch { return []; }
+}
+
+export function RovPhotoRecord({ recordKey }: { recordKey?: string }) {
+  const [photos, setPhotos] = useState<RecordedPhoto[]>([]);
+  useEffect(() => { setPhotos(recordKey ? readRovPhotos(recordKey) : []); }, [recordKey]);
+  return <section>
+    <h3>小組 ROV 照片</h3>
+    <p>照片保存在本裝置。依海域與探方格位對照考古盒。</p>
+    {photos.length ? <div className="rov-zones">{photos.map(photo =>
+      <figure key={photo.zone + photo.cell} style={{margin:0}}>
+        <a href={photo.png} download={`ROV-區域${photo.zone}-${photo.cell}.jpg`}>
+          <img src={photo.png} alt={`區域 ${photo.zone}，${photo.cell}`} />
+        </a>
+        <figcaption>區域 {photo.zone} · {photo.cell}</figcaption>
+      </figure>
+    )}</div> : <p>這個小組尚未在本裝置拍照。</p>}
+  </section>;
+}
 type AxisBinding = { index: number; center: number; sign: number };
 const calibrationSteps = ["左搖桿往右", "左搖桿往前"];
 
-export default function RovSimulator({ onComplete }: { onComplete?: (zone: string) => void }) {
+export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (zone: string) => void; recordKey?: string }) {
   const [zone, setZone] = useState(-1);
   const [light, setLight] = useState(false);
   const [hud, setHud] = useState({ depth: 0, heading: 0, warning: "", pitch: 0, altitude: 0, hover: true, x: 0, z: 0 });
@@ -94,6 +119,18 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
     if (!canvas.current) return;
     const png = canvas.current.toDataURL("image/png");
     setLatestPhoto(png);
+    const save = (cell: string) => {
+      if (!recordKey) return;
+      try {
+        const prior = readRovPhotos(recordKey);
+        const entry = { cell, zone: zone + 1, png: canvas.current!.toDataURL("image/jpeg", .72) };
+        localStorage.setItem(recordKey, JSON.stringify([entry, ...prior.filter(p => p.cell !== cell || p.zone !== entry.zone)].slice(0, 8)));
+      } catch {
+        return false;
+      }
+      return true;
+    };
+    const saved = save("航拍");
     if (!lamp.current) { setMessage("已拍照。請打開探照燈，再拍攝探方證據。"); return; }
     const target = aim.current;
     if (!target || target.distance > 9) { setMessage("已拍照。探方太遠或未對準，請慢速靠近，把有文物的格子移到準星中央。"); return; }
@@ -101,7 +138,8 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
     if (shots.some(shot => shot.cell === target.cell)) { setMessage("已拍照。這一格已記錄，請尋找另一格文物。"); return; }
     const next = [...shots, { cell: target.cell, png }];
     setShots(next);
-    setMessage(next.length === 2 ? "兩格皆已拍攝。依北向和格位對照考古盒。" : "已記錄一格，請尋找第二件線索。");
+    const evidenceSaved = save(target.cell);
+    setMessage(saved === false || evidenceSaved === false ? "已拍照，但裝置無法儲存，請下載照片。" : next.length === 2 ? "兩格皆已拍攝。依北向和格位對照考古盒。" : "已記錄一格，請尋找第二件線索。");
   };
 
   useEffect(() => {
@@ -110,6 +148,8 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
     const context = surface.getContext("2d");
     if (!context) return;
     const ctx: CanvasRenderingContext2D = context;
+    const scenery = new Image();
+    scenery.src = `/rov-scenery/${zone % 5 + 1}.png`;
     const [landscape, bearing, depth, range, evidence] = area;
     const wx = Math.sin(bearing * R) * range;
     const wz = Math.cos(bearing * R) * range;
@@ -125,6 +165,7 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
     let last = 0;
     let report = 0;
     let impactUntil = 0;
+    let fishImpact = false;
     let contact = false;
     const shot = (time: number) => {
       const dt = Math.min(.045, (time - (last || time)) / 1000);
@@ -161,9 +202,15 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
       const nextClearance = obstacles(nx,nz,nd);
       const floorContact = nd > bed(nx,nz)-.8 && (dive > 0 || !!thrust);
       const objectContact = nextClearance < .65 && nextClearance < clearance && (!!thrust || dive > 0);
-      const hit = floorContact || objectContact;
+      const fish = Array.from({ length: 22 }, (_, j) => {
+        const t = time * .001 + j * .19;
+        return { x: wx*.65 + Math.sin(t*.31+j*.8)*24, z: wz*.65 + Math.cos(t*.29+j*.8)*24, y: 24 + Math.sin(t+j)*3 + j%5 };
+      });
+      const fishContact = fish.some(f => Math.hypot(f.x-nx, f.z-nz, f.y-nd) < 1.05);
+      const hit = floorContact || objectContact || fishContact;
       if (hit && !contact) {
         impactUntil = time + 850;
+        fishImpact = fishContact;
         void pad?.vibrationActuator?.playEffect("dual-rumble", {
           duration: 210, startDelay: 0, strongMagnitude: .85, weakMagnitude: .65,
         }).catch(() => {});
@@ -173,7 +220,7 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
       else if (dive < 0) p.depth = nd;
       const heading = (Math.round(p.yaw / R) % 360 + 360) % 360;
       const gap = bed(p.x,p.z)-p.depth;
-      const warning = time < impactUntil ? "碰撞！停止推進，後退或上浮" : gap < 2.7 ? "海床太近，請上浮" : clearance < 2.8 ? "靠近礁石或船體，請減速" : "";
+      const warning = time < impactUntil ? fishImpact ? "碰到魚群！停止推進，等魚游開" : "碰撞！停止推進，後退或上浮" : gap < 2.7 ? "海床太近，請上浮" : clearance < 2.8 ? "靠近礁石或船體，請減速" : "";
       if (time - report > 100) {
         setHud({depth:p.depth, heading, warning, pitch:Math.round(pitch/R), altitude:gap, hover, x:p.x, z:p.z});
         setControllerStatus(pad ? `手把已連線${profile ? "｜已校正" : ""} · 前後 ${Math.round(thrust*100)}% · 升降 ${Math.round(dive*100)}%` : "尚未讀到手把");
@@ -186,6 +233,14 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
       gradient.addColorStop(1,"#020f1b");
       ctx.fillStyle = gradient;
       ctx.fillRect(0,0,W,H);
+      if (scenery.complete && scenery.naturalWidth) {
+        const iw = scenery.naturalWidth, ih = scenery.naturalHeight;
+        const fraction = ((p.yaw/(2*Math.PI))%1+1)%1;
+        const offset = fraction*W*3;
+        ctx.globalAlpha = .40;
+        for(let repeat=0;repeat<2;repeat++) ctx.drawImage(scenery,0,0,iw,ih*.39,repeat*W*3-offset,0,W*3,H*.86);
+        ctx.globalAlpha = 1;
+      }
       const project = (x: number,y: number,z: number) => {
         const dx=x-p.x,dz=z-p.z,dy=y-p.depth;
         const forward=dx*Math.sin(p.yaw)+dz*Math.cos(p.yaw);
@@ -259,9 +314,8 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
       aim.current=best;
       const north=project(wx+8,bed(wx+8,wz+7)-.12,wz+7);
       if(north&&north.v<18&&lit) objects.push({v:north.v-.1,draw:()=>{ctx.globalAlpha=1;ctx.fillStyle="#fff4a2";ctx.font="bold 21px sans-serif";ctx.textAlign="center";ctx.fillText("↑ N",north.x,north.y);}});
-      for(let j=0;j<16;j++){
-        const t=time*.001+j, x=Math.sin(t*.43+j)*31+wx*.5,z=Math.cos(t*.31+j)*30+wz*.5;
-        const q=project(x,depth-3-j%7,z);
+      for(const f of fish){
+        const q=project(f.x,f.y,f.z);
         if(!q||q.v>20)continue;
         objects.push({v:q.v,draw:()=>{
           const size=Math.min(25,50/q.v);

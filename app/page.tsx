@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import CertificateStudio from "./CertificateStudio";
-import RovSimulator from "./RovSimulator";
+import RovSimulator, { RovPhotoRecord } from "./RovSimulator";
 import { ClassroomGuide, SandBoxGuide } from "./ClassroomGuide";
 import { playSuccessChime, playVictoryFanfare, playMorseSequence } from "./audio";
 
@@ -488,6 +488,7 @@ export default function Home() {
   const currentTask = tasks.find((task) => task.id === active);
   const progress = Math.round((completed.length / tasks.length) * 100);
   const selectedGroup = answers.teamGroup ?? "";
+  const rovRecordKey = selectedGroup && sessionNumber !== null ? `rov-photos:${sessionNumber}:${selectedGroup}` : undefined;
 
   useEffect(() => {
     if (!loaded || !selectedGroup) return;
@@ -1141,7 +1142,7 @@ export default function Home() {
           {active === "rov" && !activeTaskLocked && (rovAllowed || completed.includes("rov")) && (
             <TaskLayout number={missionNumber("rov", "04")} title="ROV海底定位" subtitle="選擇海域，從水面下潛並記錄探方">
               <div className="role-strip"><span>操作員</span><i>→</i><span>影像觀測員</span><i>→</i><span>安全紀錄員</span></div>
-              <RovSimulator key={selectedGroup + ":" + sessionNumber} onComplete={(number) => {
+              <RovSimulator key={selectedGroup + ":" + sessionNumber} recordKey={rovRecordKey} onComplete={(number) => {
                 update("rovDrawNumber", number);
                 update("rovSimulationZone", number);
                 document.getElementById("rov-identification")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1259,6 +1260,7 @@ export default function Home() {
 
           {active === "artifact" && !activeTaskLocked && (
             <TaskLayout number={missionNumber("artifact", "06")} title="文物鑑識與保存" subtitle="文物的價值來自它與遺址的關係" image="/artifact-board.png">
+              <RovPhotoRecord recordKey={rovRecordKey} />
               <SandBoxGuide />
               <div className="evidence-card">
                 <span>未知沉船證物袋</span>
@@ -1328,6 +1330,7 @@ export default function Home() {
           )}
 
           {active === "record" && (
+            <>
             <RecordBoard
               group={selectedGroup}
               teamName={answers.teamName ?? ""}
@@ -1335,6 +1338,8 @@ export default function Home() {
               completed={completed}
               navigate={navigate}
             />
+            <div className="task-content"><RovPhotoRecord recordKey={rovRecordKey} /></div>
+            </>
           )}
 
           {active === "final" && !finalLocked && (
