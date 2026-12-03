@@ -18,6 +18,8 @@ const clues = [
 ] as const;
 type Position = { x: number; z: number; depth: number; yaw: number };
 type Shot = { cell: string; png: string };
+type AxisBinding = { index: number; center: number; sign: number };
+const calibrationSteps = ["左搖桿往右", "左搖桿往前", "右搖桿往下"];
 
 export default function RovSimulator({ onComplete }: { onComplete?: (zone: string) => void }) {
   const [zone, setZone] = useState(-1);
@@ -26,6 +28,9 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
   const [hint, setHint] = useState(0);
   const [message, setMessage] = useState("");
   const [shots, setShots] = useState<Shot[]>([]);
+  const [calibration, setCalibration] = useState<{ center: number[]; bindings: AxisBinding[]; id: string } | null>(null);
+  const [controllerStatus, setControllerStatus] = useState("尚未讀到手把");
+  const mapping = useRef<{ id: string; bindings: AxisBinding[] } | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const position = useRef<Position>({ x: 0, z: 0, depth: 0, yaw: 0 });
   const aim = useRef<{ cell: string; distance: number } | null>(null);
@@ -35,6 +40,37 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
   const gamepadActions = useRef({ photo: false, light: false });
   const photoAction = useRef<() => void>(() => {});
   const area = zones[zone];
+
+  function calibrate() {
+    const pad = navigator.getGamepads?.().find(Boolean);
+    if (!pad) {
+      setMessage("網頁尚未讀到手把。點一下此頁，再按手把任一按鍵。");
+      return;
+    }
+    if (!calibration || calibration.id !== pad.id) {
+      setCalibration({ center: [...pad.axes], bindings: [], id: pad.id });
+      setMessage("已記錄中央位置。依照下方提示操作。");
+      return;
+    }
+    const candidates = pad.axes
+      .map((value, index) => ({ index, center: calibration.center[index] ?? 0, delta: value - (calibration.center[index] ?? 0) }))
+      .filter(axis => !calibration.bindings.some(binding => binding.index === axis.index))
+      .sort((a,b) => Math.abs(b.delta) - Math.abs(a.delta));
+    const axis = candidates[0];
+    if (!axis || Math.abs(axis.delta) < .45) {
+      setMessage("請將指定搖桿推到底並保持，再用滑鼠按「記錄這個方向」。");
+      return;
+    }
+    const bindings = [...calibration.bindings, { index: axis.index, center: axis.center, sign: Math.sign(axis.delta) }];
+    if (bindings.length === calibrationSteps.length) {
+      mapping.current = { id: pad.id, bindings };
+      setCalibration(null);
+      setMessage("校正完成。回到水面畫面，右搖桿往下推，確認水深增加。");
+    } else {
+      setCalibration({ ...calibration, bindings });
+      setMessage("已記錄。放開上一個搖桿，再操作下一個方向。");
+    }
+  }
 
   function launch(index: number) {
     position.current = { x: 0, z: 0, depth: 0, yaw: 0 };
@@ -68,8 +104,9 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
   useEffect(() => {
     if (!area || !canvas.current) return;
     const surface = canvas.current;
-    const ctx = surface.getContext("2d");
-    if (!ctx) return;
+    const context = surface.getContext("2d");
+    if (!context) return;
+    const ctx: CanvasRenderingContext2D = context;
     const [landscape, bearing, depth, range, evidence] = area;
     const wx = Math.sin(bearing * R) * range;
     const wz = Math.cos(bearing * R) * range;
@@ -101,11 +138,18 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
       const p = position.current;
       const pad = navigator.getGamepads?.().find(Boolean);
       const axis = (i: number) => Math.abs(pad?.axes[i] ?? 0) > .18 ? pad!.axes[i] : 0;
+      const profile = mapping.current?.id === pad?.id ? mapping.current : null;
+      const control = (action: number, fallback: number) => {
+        const binding = profile?.bindings[action];
+        if (!binding) return fallback;
+        const value = ((pad?.axes[binding.index] ?? binding.center) - binding.center) * binding.sign;
+        return Math.abs(value) > .18 ? value : 0;
+      };
       const pressed = (k: string) => Number(keys.current.has(k));
-      const yaw = axis(0) + stick.current.x + pressed("d") + pressed("arrowright") - pressed("a") - pressed("arrowleft");
-      const thrust = -axis(1) - stick.current.y + pressed("w") + pressed("arrowup") - pressed("s") - pressed("arrowdown");
-      const dive = axis(3) + pressed("e") - pressed("q") + Number(!!pad?.buttons[7]?.pressed) - Number(!!pad?.buttons[6]?.pressed);
-      const pitch = Math.max(-.18, Math.min(.38, .17 + axis(2) * .22));
+      const yaw = control(0,axis(0)) + stick.current.x + pressed("d") + pressed("arrowright") - pressed("a") - pressed("arrowleft");
+      const thrust = control(1,-axis(1)) - stick.current.y + pressed("w") + pressed("arrowup") - pressed("s") - pressed("arrowdown");
+      const dive = control(2,axis(3)) + pressed("e") - pressed("q") + Number(!!pad?.buttons[7]?.pressed) - Number(!!pad?.buttons[6]?.pressed);
+      const pitch = Math.max(-.18, Math.min(.38, .17 + (profile ? 0 : axis(2)) * .22));
       p.yaw += Math.max(-1, Math.min(1, yaw)) * dt * 1.35;
       const nx = p.x + Math.sin(p.yaw) * Math.max(-1, Math.min(1, thrust)) * dt * 4.6;
       const nz = p.z + Math.cos(p.yaw) * Math.max(-1, Math.min(1, thrust)) * dt * 4.6;
@@ -119,6 +163,7 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
       const warning = gap < 2.7 ? "海床太近，請上浮" : Math.min(clearance,hullClearance) < 2.8 ? "前方有礁石或船體，請減速轉向" : "";
       if (time - report > 100) {
         setHud({depth:p.depth, heading, warning});
+        setControllerStatus(pad ? `手把已連線${profile ? "｜已校正" : ""} · 前後 ${Math.round(thrust*100)}% · 升降 ${Math.round(dive*100)}%` : "尚未讀到手把");
         report = time;
       }
       const W = surface.width, H = surface.height;
@@ -248,6 +293,9 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
           <button type="button" onClick={()=>photoAction.current()}>拍照</button>
         </div>
       </div>
+      <p>{controllerStatus}</p>
+      <button type="button" onClick={calibrate}>{calibration ? "記錄這個方向" : "手把校正"}</button>
+      {calibration ? <p role="status">請把「{calibrationSteps[calibration.bindings.length]}」推到底並保持，再用滑鼠點上方按鈕。</p> : <p>開始校正前，先放開兩支搖桿和扳機。</p>}
       <p>拖曳搖桿前後航行、左右旋轉一整圈。鍵盤方向鍵或 WASD，Q 上浮、E 下潛。標準實體手把左搖桿航行與轉向，右搖桿往下下潛、往上上浮，A 拍照、B 開關燈。</p>
       <p>提示：{hint===0?`沿 ${Math.round(area[1]/45)*45}° 附近扇形搜尋，先下潛至約 ${area[2]-5} m。`:hint===1?`以投放點為起點，搜索 ${area[1]}° 附近、離投放點約 ${Math.round(area[3]/10)*10} m 的海床。`:"找到船體後，沿外側搜尋金色探方，開燈觀察。將有文物的格子置於準星中央，保持適當距離拍照。"}</p>
       <button type="button" onClick={()=>setHint(Math.min(2,hint+1))}>下一個提示</button>{" "}
