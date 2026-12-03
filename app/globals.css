@@ -234,6 +234,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .teacher-view-nav { justify-content: flex-start; margin-bottom: 20px; }
 .teacher-view-nav button[aria-pressed="true"] { background: var(--deep); border-color: var(--deep); color: white; }
 .teacher-page > .classroom-guide { max-width: 1000px; margin-inline: auto; background: white; border-radius: 16px; }
+.rov-simulator { max-width: 1100px; margin: 1rem auto; padding: clamp(14px,3vw,30px); background: #082b49; color: #eff8ff; border-radius: 16px; }
+.rov-simulator p { color:#e1eff9; line-height:1.6; }
+.rov-simulator button { min-height:44px; padding:8px 12px; border:1px solid #91b8d6; border-radius:8px; color:#082b49; background:#e8f4ff; font:inherit; cursor:pointer; }
+.rov-simulator button[aria-pressed="true"] { background:#ffdc52; }
+.rov-zones { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr)); gap:10px; }
+.rov-zones a { color:#ffdf79; }
+.rov-zones img, .rov-monitor canvas { display:block; width:100%; height:auto; }
+.rov-monitor { position:relative; background:#031221; border:2px solid #486885; border-radius:12px; overflow:hidden; }
+.rov-hud { display:flex; flex-wrap:wrap; gap:12px; padding:10px; color:#e5fbff; font-variant-numeric:tabular-nums; }
+.rov-warning { display:block; background:#ffdc52; color:#492401; padding:7px 10px; }
+.rov-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px; }
+.rov-controls .rov-stick { width:94px; height:94px; border-radius:50%; touch-action:none; position:relative; padding-bottom:45px; user-select:none; }
+.rov-stick::after { content:""; position:absolute; left:calc(50% - 12px); top:calc(58% - 12px); width:24px; height:24px; border-radius:50%; background:#155ea9; transform:translate(var(--stick-x,0),var(--stick-y,0)); pointer-events:none; }
 .classroom-guide h1 { font-size: clamp(1.8rem, 4vw, 3rem); line-height: 1.25; }
 .classroom-guide section { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .classroom-guide img { display: block; width: 100%; height: auto; border-radius: 14px; }

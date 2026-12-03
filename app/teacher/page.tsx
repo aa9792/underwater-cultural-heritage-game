@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ClassroomGuide, CourseSchedule } from "../ClassroomGuide";
+import RovSimulator from "../RovSimulator";
 
 type GroupProgress = {
   group: string;
@@ -33,7 +34,7 @@ export default function TeacherPage() {
   const [groups, setGroups] = useState<GroupProgress[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [teacherView, setTeacherView] = useState<"progress" | "classroom" | "schedule">("progress");
+  const [teacherView, setTeacherView] = useState<"progress" | "classroom" | "schedule" | "rov">("progress");
   const [sessionNumber, setSessionNumber] = useState(1);
   const [startingSession, setStartingSession] = useState(false);
 
@@ -157,9 +158,10 @@ export default function TeacherPage() {
         <button type="button" aria-pressed={teacherView === "progress"} onClick={() => setTeacherView("progress")}>即時總覽</button>
         <button type="button" aria-pressed={teacherView === "classroom"} onClick={() => setTeacherView("classroom")}>課堂學習</button>
         <button type="button" aria-pressed={teacherView === "schedule"} onClick={() => setTeacherView("schedule")}>課程流程</button>
+        <button type="button" aria-pressed={teacherView === "rov"} onClick={() => setTeacherView("rov")}>ROV 模擬</button>
       </nav>
       {error ? <div className="teacher-error">{error}</div> : null}
-      {teacherView === "schedule" ? <CourseSchedule /> : teacherView === "classroom" ? (
+      {teacherView === "rov" ? <RovSimulator /> : teacherView === "schedule" ? <CourseSchedule /> : teacherView === "classroom" ? (
         <ClassroomGuide missionLink={<a className="primary inline-link" href="/#briefing" target="_blank" rel="noreferrer">另開學生任務簡報</a>} />
       ) : <div className="teacher-groups">
         {groupNames.map((groupName) => {

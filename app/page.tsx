@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import CertificateStudio from "./CertificateStudio";
+import RovSimulator from "./RovSimulator";
 import { ClassroomGuide, SandBoxGuide } from "./ClassroomGuide";
 import { playSuccessChime, playVictoryFanfare, playMorseSequence } from "./audio";
 
@@ -584,7 +585,7 @@ export default function Home() {
       },
       rov: {
         ok:
-          rovPairCorrect &&
+          answers.rovSimulationZone === rovDrawNumber && rovPairCorrect &&
           answers.rovSafety === "保持距離、拍攝記錄、不碰撞遺物",
         hint: "請確認抽籤號碼為1到6、沉船名稱與該號碼相符，並選擇不擾動遺址的操作方式。",
       },
@@ -612,8 +613,8 @@ export default function Home() {
       return;
     }
     if (currentTask.id === "rov") {
-      if (!rovExpectedShip) {
-        setMessage("還差一點：抽籤號碼必須是1到6。");
+      if (!rovExpectedShip || answers.rovSimulationZone !== rovDrawNumber) {
+        setMessage("請先完成模擬航行，拍攝並確認兩格探方照片。");
         return;
       }
       if (!answers.rovShipName?.trim()) {
@@ -1138,50 +1139,50 @@ export default function Home() {
           )}
 
           {active === "rov" && !activeTaskLocked && (rovAllowed || completed.includes("rov")) && (
-            <TaskLayout number={missionNumber("rov", "04")} title="ROV海底定位" subtitle="先抽籤，再駕駛ROV辨認指定沉船" image="/underwater-exploration.png">
+            <TaskLayout number={missionNumber("rov", "04")} title="ROV海底定位" subtitle="選擇海域，從水面下潛並記錄探方">
               <div className="role-strip"><span>操作員</span><i>→</i><span>影像觀測員</span><i>→</i><span>安全紀錄員</span></div>
-              <div className="draw-mission">
-                <span>DRAW LOCK · 01—06</span>
-                <h2>抽籤沉船辨識任務</h2>
-                <p>由小組抽出一張號碼籤，填入號碼；再操作ROV尋找線索，自行判斷對應的沉船名稱。兩者完全相符才能過關。</p>
-              </div>
+              <RovSimulator key={selectedGroup + ":" + sessionNumber} onComplete={(number) => {
+                update("rovDrawNumber", number);
+                update("rovSimulationZone", number);
+                document.getElementById("rov-identification")?.scrollIntoView({ behavior: "smooth", block: "center" });
+              }} />
               <details className="ship-reference-drawer">
                 <summary>🚢 查看六大沉船特徵線索速查手冊（點擊展開 / 收合）</summary>
                 <div className="ship-guide-grid">
                   <div className="ship-guide-card">
-                    <strong>1號籤：博卡喇汽輪</strong>
+                    <strong>博卡喇汽輪</strong>
                     <span>1892年｜澎湖姑婆嶼｜颱風觸礁</span>
                     <small>線索：絲綢、茶葉、硬幣、乘客用品</small>
                   </div>
                   <div className="ship-guide-card">
-                    <strong>2號籤：山藤丸號</strong>
+                    <strong>山藤丸號</strong>
                     <span>二戰時期｜澎湖海域｜運輸途中觸礁</span>
                     <small>線索：船體零件、餐具、軍用品</small>
                   </div>
                   <div className="ship-guide-card">
-                    <strong>3號籤：綠島一號</strong>
+                    <strong>綠島一號</strong>
                     <span>19世紀中葉｜綠島外海｜原因仍在研究</span>
                     <small>線索：錢幣、法國酒瓶、中西陶瓷、橄欖種子</small>
                   </div>
                   <div className="ship-guide-card">
-                    <strong>4號籤：廣丙艦</strong>
+                    <strong>廣丙艦</strong>
                     <span>清末1895年｜澎湖海域｜暴風雨撞上暗礁</span>
                     <small>線索：銅製品、砲彈、日式青花瓷片、白釉瓷盤</small>
                   </div>
                   <div className="ship-guide-card">
-                    <strong>5號籤：蘇布倫號</strong>
+                    <strong>蘇布倫號</strong>
                     <span>1901年｜馬祖東引海域｜濃霧視線不良觸礁</span>
                     <small>線索：船體零件與約800噸不明貨物</small>
                   </div>
                   <div className="ship-guide-card">
-                    <strong>6號籤：將軍一號</strong>
+                    <strong>將軍一號</strong>
                     <span>清代中葉｜澎湖將軍澳嶼海域｜原因仍待考證</span>
                     <small>線索：安平壺、青花瓷、大量磚瓦材料</small>
                   </div>
                 </div>
               </details>
-              <div className="two-columns">
-                <Field label="抽到的號碼" value={answers.rovDrawNumber ?? ""} onChange={(v) => update("rovDrawNumber", normalizeDrawNumber(v).replace(/[^1-6]/g, "").slice(0, 1))} placeholder="請填1～6" />
+              <div id="rov-identification">
+                <p>{rovDrawNumber ? `已確認區域 ${rovDrawNumber} 的調查紀錄` : "確認兩張照片後，系統會帶入探索區域。"}</p>
                 <Field label="判斷出的沉船名稱" value={answers.rovShipName ?? ""} onChange={(v) => update("rovShipName", v)} placeholder="請填完整沉船名稱" />
               </div>
               {rovPairAnswered ? (
