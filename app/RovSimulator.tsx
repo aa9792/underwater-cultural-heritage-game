@@ -24,7 +24,7 @@ const calibrationSteps = ["左搖桿往右", "左搖桿往前", "右搖桿往下
 export default function RovSimulator({ onComplete }: { onComplete?: (zone: string) => void }) {
   const [zone, setZone] = useState(-1);
   const [light, setLight] = useState(false);
-  const [hud, setHud] = useState({ depth: 0, heading: 0, warning: "", pitch: 0, altitude: 0, hover: true });
+  const [hud, setHud] = useState({ depth: 0, heading: 0, warning: "", pitch: 0, altitude: 0, hover: true, x: 0, z: 0 });
   const [hint, setHint] = useState(0);
   const [message, setMessage] = useState("");
   const [shots, setShots] = useState<Shot[]>([]);
@@ -166,7 +166,7 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
       const gap = bed(p.x,p.z)-p.depth;
       const warning = time < impactUntil ? "碰撞！停止推進，後退或上浮" : gap < 2.7 ? "海床太近，請上浮" : clearance < 2.8 ? "靠近礁石或船體，請減速" : "";
       if (time - report > 100) {
-        setHud({depth:p.depth, heading, warning, pitch:Math.round(pitch/R), altitude:gap, hover});
+        setHud({depth:p.depth, heading, warning, pitch:Math.round(pitch/R), altitude:gap, hover, x:p.x, z:p.z});
         setControllerStatus(pad ? `手把已連線${profile ? "｜已校正" : ""} · 前後 ${Math.round(thrust*100)}% · 升降 ${Math.round(dive*100)}%` : "尚未讀到手把");
         report = time;
       }
@@ -198,15 +198,30 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
           if(edge){ctx.strokeStyle=edge;ctx.lineWidth=2;ctx.stroke();}
         }});
       }
-      const ground = ["#746f58","#3e555e","#526a63","#586268","#425361","#686657"][zone];
-      for(let i=-11;i<=11;i++) for(let j=-11;j<=11;j++){
-        const x=(Math.floor(p.x/3)+i)*3,z=(Math.floor(p.z/3)+j)*3;
-        polygon([[x,bed(x,z),z],[x+3,bed(x+3,z),z],[x+3,bed(x+3,z+3),z+3],[x,bed(x,z+3),z+3]],ground,(i+j)%3===0?"#40585b":undefined);
+      const tones = [[114,105,83],[61,75,78],[80,102,83],[80,85,82],[62,74,80],[103,96,74]];
+      const tone = tones[zone];
+      for(let i=-16;i<=16;i++) for(let j=-16;j<=16;j++){
+        const step=2, gx=Math.floor(p.x/step)+i, gz=Math.floor(p.z/step)+j;
+        const x=gx*step,z=gz*step;
+        const texture=Math.sin(gx*.9+Math.sin(gz*.7)*2)*8+Math.sin(gx*29.3+gz*17.7)*7;
+        const lighting=lit?Math.max(0,17-Math.hypot(x-p.x,z-p.z)*1.2):0;
+        const color=`rgb(${tone.map(v=>Math.round(v+texture+lighting)).join(",")})`;
+        polygon([[x,bed(x,z),z],[x+step,bed(x+step,z),z],[x+step,bed(x+step,z+step),z+step],[x,bed(x,z+step),z+step]],color);
+        const q=project(x+.47,bed(x+.47,z+.7)-.02,z+.7);
+        if(q&&q.v<15)objects.push({v:q.v-.02,draw:()=>{
+          ctx.globalAlpha=.25*(1-q.v/16);ctx.fillStyle=(gx+gz)%2?"#d0bc93":"#162a2c";
+          const size=Math.min(9,13/q.v);
+          ctx.beginPath();ctx.ellipse(q.x,q.y,size,size*.45,.2,0,Math.PI*2);ctx.fill();
+        }});
       }
       for(const rock of rocks){
         const {x,z,size}=rock,y=bed(x,z);
-        polygon([[x-size,y,z],[x+size,y,z],[x+.3,y-size*1.6,z+.4]],"#59666a");
-        polygon([[x+size,y,z],[x,y,z+size],[x+.3,y-size*1.6,z+.4]],"#333f49");
+        const summit:[number,number,number]=[x+size*.18,y-size*1.6,z+size*.18];
+        const rim:[number,number,number][]=Array.from({length:8},(_,k)=>{
+          const a=k*Math.PI/4, r=size*(.82+.18*Math.sin(k*4+x));
+          return [x+Math.cos(a)*r,y-.15,z+Math.sin(a)*r];
+        });
+        rim.forEach((point,k)=>polygon([point,rim[(k+1)%rim.length],summit],["#546469","#46585d","#3d4b51","#677479"][k%4]));
       }
       const y=bed(wx,wz), bow=5+zone*.6, beam=1.8+(zone%3)*.45;
       polygon([[wx-bow,y-3,wz],[wx-bow+2,y-.4,wz+beam],[wx+bow-2,y-.4,wz+beam],[wx+bow,y-3,wz],[wx+bow-2,y-3,wz-beam],[wx-bow+2,y-3,wz-beam]],"#715047","#a58464");
@@ -248,6 +263,13 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
       }
       objects.sort((a,b)=>b.v-a.v).forEach(o=>o.draw());
       ctx.globalAlpha=1;
+      for(let j=0;j<64;j++){
+        const x=(j*149.23+Math.sin(time*.0002+j)*36+W)%W;
+        const y=(j*73.31+time*.009)%H;
+        ctx.globalAlpha=(lit?.19:.08)*(1-Math.abs(x-W/2)/W);
+        ctx.fillStyle="#d1f5ed";ctx.fillRect(x,y,j%7===0?2:1,1);
+      }
+      ctx.globalAlpha=1;
       const vignette=ctx.createRadialGradient(W/2,H/2,55,W/2,H/2,W*.56);
       vignette.addColorStop(0,"transparent");vignette.addColorStop(1,lit?"#020b17b0":"#010816ee");
       ctx.fillStyle=vignette;ctx.fillRect(0,0,W,H);
@@ -264,7 +286,6 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
     frame=requestAnimationFrame(shot);
     return ()=>{
       cancelAnimationFrame(frame);
-      clear();
     };
   }, [area,zone]);
 
@@ -298,6 +319,10 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
         </aside>
       </div>
       <p>{controllerStatus}</p>
+      <details className="rov-navigation" open>
+        <summary>海域導航圖</summary>
+        <RovNavigation x={hud.x} z={hud.z} heading={hud.heading} bearing={area[1]} distance={area[3]} hint={hint} />
+      </details>
       <button type="button" onClick={calibrate}>{calibration ? "記錄這個方向" : "手把校正"}</button>
       {calibration ? <p role="status">請把「{calibrationSteps[calibration.bindings.length]}」推到底並保持，再用滑鼠點上方按鈕。</p> : <p>開始校正前，先放開兩支搖桿和扳機。</p>}
       <p>左搖桿航行與轉向，右搖桿向下下潛、向上上浮。兩支搖桿與扳機放開即可定點懸停。A 拍照，B 開關燈。</p>
@@ -310,4 +335,31 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
       {shots.length===2&&onComplete&&<button type="button" className="primary" onClick={()=>onComplete(String(zone+1))}>確認兩張證據，回到船名檢核</button>}
     </>}
   </section>;
+}
+
+function RovNavigation({ x,z,heading,bearing,distance,hint }: {
+  x:number; z:number; heading:number; bearing:number; distance:number; hint:number;
+}) {
+  const scale=85/Math.max(75,Math.abs(x)+12,Math.abs(z)+12);
+  const px=110+x*scale, py=110-z*scale;
+  const search=hint===0?Math.round(bearing/45)*45:bearing;
+  const theta=search*R;
+  const inner=hint===0?12:Math.max(10,distance-15);
+  const outer=distance+13;
+  const width=(hint===0?24:13)*R;
+  const corner=(r:number,a:number)=>`${110+r*scale*Math.sin(a)},${110-r*scale*Math.cos(a)}`;
+  const sector=[corner(inner,theta-width),corner(outer,theta-width),corner(outer,theta+width),corner(inner,theta+width)].join(" ");
+  return <figure className="rov-map-nav">
+    <svg viewBox="0 0 220 220" role="img" aria-label="北向在上，顯示投放點、ROV 位置與搜索範圍">
+      <circle cx="110" cy="110" r="94" fill="#092233" stroke="#6a9cab" />
+      {[20,40,60].map(m=><circle key={m} cx="110" cy="110" r={m*scale} fill="none" stroke="#446571" strokeDasharray="3 4" />)}
+      <path d="M110 19V201M19 110H201" stroke="#446571" />
+      <text x="110" y="15" textAnchor="middle" fill="#ddf6ff" fontSize="13">北 N</text>
+      <polygon points={sector} fill="#ffdc5240" stroke="#ffdc52" strokeDasharray="4 3" />
+      <circle cx="110" cy="110" r="4" fill="white" />
+      <line x1="110" y1="110" x2={px} y2={py} stroke="#98dcef" strokeDasharray="3 4" />
+      <path d="M0 -9 L6 6 L0 3 L-6 6 Z" transform={`translate(${px},${py}) rotate(${heading})`} fill="#89e6f7" stroke="#081721" />
+    </svg>
+    <figcaption>白點是投放點，藍色箭頭是 ROV，黃色區域是提示搜索範圍。離投放點 {Math.hypot(x,z).toFixed(1)} m。</figcaption>
+  </figure>;
 }

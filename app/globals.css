@@ -265,6 +265,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .rov-compass-ring span:nth-child(3) { bottom:3px; left:calc(50% - .375rem); }
 .rov-compass-ring span:nth-child(4) { left:2px; top:calc(50% - .5rem); }
 .rov-compass output { color:#ffdc52; font-weight:800; font-variant-numeric:tabular-nums; }
+.rov-navigation { margin:1rem 0; padding:.8rem; border:1px solid #486885; border-radius:10px; }
+.rov-navigation summary { font-weight:700; cursor:pointer; }
+.rov-map-nav { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin:.5rem 0 0; }
+.rov-map-nav svg { width:220px; max-width:100%; height:auto; }
+.rov-map-nav figcaption { max-width:32ch; }
 @media (max-width:560px) {
   .rov-console { grid-template-columns:minmax(0,1fr); }
   .rov-instruments { grid-template-columns:repeat(3,minmax(0,1fr)); border-left:0; border-top:1px solid #486885; }
