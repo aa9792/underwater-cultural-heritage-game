@@ -935,7 +935,7 @@ export default function Home() {
                 </div>
               </section>
               <div className="rotation-table-wrap">
-                <p className="eyebrow">四組輪轉表｜每輪15分鐘</p>
+                <p className="eyebrow">四組輪轉表｜每輪操作 20 分鐘</p>
                 <h2>一次只有一組進行ROV</h2>
                 <div className="rotation-table" role="table" aria-label="四組任務輪轉表">
                   <div className="table-head">組別</div><div className="table-head">第1輪</div><div className="table-head">第2輪</div><div className="table-head">第3輪</div><div className="table-head">第4輪</div>
@@ -946,7 +946,7 @@ export default function Home() {
                     </div>
                   ))}
                 </div>
-                <p className="rotation-note">「影像＋文化資產」完成任務01、02；「工具＋文物」完成任務03、06。老師每15分鐘宣布換輪。</p>
+                <p className="rotation-note">影像＋文化資產站完成影像偵察與時間膠囊。工具＋文物站先做工具箱，再做文物鑑識。跨站請等教師口令。</p>
               </div>
               <button className="primary large" onClick={startGroupRoute}>
                 {selectedGroup ? `開始${selectedGroup}第一關` : "選擇組別後開始任務"} <span>→</span>
