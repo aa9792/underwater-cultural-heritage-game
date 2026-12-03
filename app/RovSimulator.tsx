@@ -11,6 +11,7 @@ const zones = [
   ["將軍澳嶼｜沙紋與礁脊", 165, 25, 57, [2, 4]],
 ] as const;
 const R = Math.PI / 180;
+const voyageScale = 3.25;
 const cells = ["A1", "A2", "A3", "B1", "B2", "B3"];
 const clues = [
   ["船板", "銅水龍頭"], ["舷窗框", "青花瓷碗"], ["玻璃杯", "磚瓦"],
@@ -150,7 +151,8 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
     const ctx: CanvasRenderingContext2D = context;
     const scenery = new Image();
     scenery.src = `/rov-scenery/${zone % 5 + 1}.png`;
-    const [landscape, bearing, depth, range, evidence] = area;
+    const [landscape, bearing, depth, originalRange, evidence] = area;
+    const range = originalRange * voyageScale;
     const wx = Math.sin(bearing * R) * range;
     const wz = Math.cos(bearing * R) * range;
     const bed = (x: number, z: number) => 32.2 + (depth-24)*.035 + Math.sin(x * .14 + zone) * .65 + Math.cos(z * .11) * .35;
@@ -225,11 +227,14 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       gradient.addColorStop(1,"#020f1b");
       ctx.fillStyle = gradient;
       ctx.fillRect(0,0,W,H);
-      if (scenery.complete && scenery.naturalWidth) {
+      const wreckDistance = Math.hypot(p.x-wx,p.z-wz);
+      const siteBlend = Math.max(0, Math.min(1, (24-wreckDistance)/14)) *
+        Math.max(0, Math.min(1, (p.depth-20)/8));
+      if (siteBlend && scenery.complete && scenery.naturalWidth) {
         const iw = scenery.naturalWidth, ih = scenery.naturalHeight;
         const relative = Math.atan2(Math.sin(p.yaw-bearing*R), Math.cos(p.yaw-bearing*R));
         const center = ((.64 + relative/(2*Math.PI))%1+1)%1;
-        const span = .29;
+        const span = .23 + Math.min(wreckDistance,24)*.005;
         const start = ((center-span/2+1)%1)*iw;
         const first = Math.min(iw-start,span*iw);
         const width = W*first/(span*iw);
@@ -237,7 +242,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
         const submerged = Math.max(0,Math.min(1,p.depth/25));
         const cropY = ih*(.04+submerged*.16);
         const cropHeight = ih*(.34+submerged*.45);
-        ctx.globalAlpha = submerged*(.55 + .45*near)*(lit ? 1 : .77);
+        ctx.globalAlpha = siteBlend*submerged*(.55 + .45*near)*(lit ? 1 : .77);
         ctx.drawImage(scenery,start,cropY,first,cropHeight,0,0,width,H);
         if(width<W-.01) ctx.drawImage(scenery,0,cropY,span*iw-first,cropHeight,width,0,W-width,H);
         ctx.globalAlpha = 1;
@@ -250,6 +255,48 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
         return {x:W/2+(dx*Math.cos(p.yaw)-dz*Math.sin(p.yaw))*560/v,y:H/2+(dy*Math.cos(pitch)-forward*Math.sin(pitch))*560/v,v};
       };
       const objects: { v:number; draw:()=>void }[] = [];
+      // World-space landmarks keep their coordinates as the camera moves.
+      const hash = (x:number,z:number) => {
+        const value=Math.sin(x*127.1+z*311.7+zone*23.7)*43758.5453;
+        return value-Math.floor(value);
+      };
+      const tile = 6;
+      for(let dx=-10;dx<=10;dx++) for(let dz=-10;dz<=10;dz++) {
+        const gx=Math.floor(p.x/tile)+dx, gz=Math.floor(p.z/tile)+dz;
+        const x=(gx+hash(gx,gz))*tile, z=(gz+hash(gz,gx))*tile;
+        if(Math.hypot(x-wx,z-wz)<15) continue;
+        const size=.45+hash(gx+6,gz)*2.15;
+        const q=project(x,bed(x,z)-size*.42,z);
+        if(!q||q.v<.8||q.v>55||q.x<-W*.5||q.x>W*1.5)continue;
+        const radius=Math.min(310,size*560/q.v);
+        objects.push({v:q.v,draw:()=>{
+          ctx.globalAlpha=(1-siteBlend)*Math.min(1,q.v/2)*Math.exp(-q.v/(lit?28:16));
+          ctx.save();
+          ctx.beginPath();
+          ctx.ellipse(q.x,q.y,radius,radius*.46,-.12,0,Math.PI*2);
+          ctx.clip();
+          if(scenery.complete&&scenery.naturalWidth){
+            const iw=scenery.naturalWidth, ih=scenery.naturalHeight;
+            ctx.drawImage(scenery,iw*(.03+hash(gx,gz)*.22),ih*.66,iw*.13,ih*.20,q.x-radius,q.y-radius*.5,radius*2,radius);
+          } else {
+            ctx.fillStyle="#39545a";ctx.fillRect(q.x-radius,q.y-radius*.5,radius*2,radius);
+          }
+          ctx.restore();
+        }});
+      }
+      const sandStep=2;
+      for(let dx=-17;dx<=17;dx++)for(let dz=-17;dz<=17;dz++){
+        const gx=Math.floor(p.x/sandStep)+dx,gz=Math.floor(p.z/sandStep)+dz;
+        const x=(gx+hash(gx,gz))*sandStep,z=(gz+hash(gz,gx))*sandStep;
+        const q=project(x,bed(x,z),z);
+        if(!q||q.v<.9||q.v>34||q.x<0||q.x>W||q.y<0||q.y>H)continue;
+        objects.push({v:q.v,draw:()=>{
+          ctx.globalAlpha=(1-siteBlend)*(lit?.65:.39)*Math.exp(-q.v/22);
+          ctx.fillStyle=hash(gx-3,gz)>.55?"#a4aaa0":"#537c7c";
+          const pebble=Math.min(20,(1+hash(gz+1,gx)*14)/q.v);
+          ctx.beginPath();ctx.ellipse(q.x,q.y,pebble,pebble*.45,0,0,Math.PI*2);ctx.fill();
+        }});
+      }
       function polygon(points: [number,number,number][], color: string, edge?: string) {
         const vertices=points.map(([x,y,z])=>project(x,y,z));
         if(vertices.some(v=>!v)) return;
@@ -334,7 +381,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
           {hud.warning && <strong className="rov-warning" role="alert">{hud.warning}</strong>}
         </div>
         <aside className="rov-instruments" aria-label="航行儀表">
-          <RovNavigation x={hud.x} z={hud.z} heading={hud.heading} bearing={area[1]} distance={area[3]} hint={hint} />
+          <RovNavigation x={hud.x} z={hud.z} heading={hud.heading} bearing={area[1]} distance={area[3]*voyageScale} hint={hint} />
           <dl><div><dt>水深</dt><dd>{hud.depth.toFixed(1)} m</dd></div><div><dt>距海床</dt><dd>{hud.altitude.toFixed(1)} m</dd></div></dl>
           <div className="rov-compass" aria-label={`方位 ${hud.heading} 度`}>
             <div className="rov-compass-ring" style={{ transform: `rotate(${-hud.heading}deg)` }}>
@@ -350,7 +397,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       <button type="button" onClick={calibrate}>{calibration ? "記錄這個方向" : "手把校正"}</button>
       {calibration ? <p role="status">請把「{calibrationSteps[calibration.bindings.length]}」推到底並保持，再用滑鼠點上方按鈕。</p> : <p>開始校正前，先放開兩支搖桿和扳機。</p>}
       <p>左搖桿航行與轉向，LT 下潛、RT 上浮。放開左搖桿和扳機即可定點懸停。A 拍照，B 開關燈。</p>
-      <p>提示：{hint===0?`沿 ${Math.round(area[1]/45)*45}° 附近扇形搜尋，先下潛至約 25 m。`:hint===1?`以投放點為起點，搜索 ${area[1]}° 附近、離投放點約 ${Math.round(area[3]/10)*10} m 的海床。`:"找到船體後，沿外側搜尋金色探方。開燈並將有文物的格子置於準星中央，保持適當距離拍照。"}</p>
+      <p>提示：{hint===0?`沿 ${Math.round(area[1]/45)*45}° 附近扇形搜尋，先下潛至約 25 m。`:hint===1?`以投放點為起點，搜索 ${area[1]}° 附近、離投放點約 ${Math.round(area[3]*voyageScale/10)*10} m 的海床。`:"找到船體後，沿外側搜尋金色探方。開燈並將有文物的格子置於準星中央，保持適當距離拍照。"}</p>
       <button type="button" onClick={()=>setHint(Math.min(2,hint+1))}>下一個提示</button>{" "}
       <button type="button" onClick={()=>{if(window.confirm("返回區域選擇？本次尚未下載的照片會清除。"))setZone(-1);}}>返回區域選擇</button>
       <p role="status">{message || "從水面下潛，搜尋沉船與兩格文物線索。"}</p>
@@ -365,7 +412,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
 function RovNavigation({ x,z,heading,bearing,distance,hint }: {
   x:number; z:number; heading:number; bearing:number; distance:number; hint:number;
 }) {
-  const scale=85/Math.max(75,Math.abs(x)+12,Math.abs(z)+12);
+  const scale=85/Math.max(distance+18,Math.hypot(x,z)+12);
   const px=110+x*scale, py=110-z*scale;
   const search=hint===0?Math.round(bearing/45)*45:bearing;
   const theta=search*R;
