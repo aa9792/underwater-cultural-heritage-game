@@ -151,6 +151,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
     const ctx: CanvasRenderingContext2D = context;
     const scenery = new Image();
     scenery.src = `/rov-scenery/${zone % 5 + 1}.png`;
+    let seabed: CanvasPattern | null = null;
     const [landscape, bearing, depth, originalRange, evidence] = area;
     const range = originalRange * voyageScale;
     const wx = Math.sin(bearing * R) * range;
@@ -255,47 +256,46 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
         return {x:W/2+(dx*Math.cos(p.yaw)-dz*Math.sin(p.yaw))*560/v,y:H/2+(dy*Math.cos(pitch)-forward*Math.sin(pitch))*560/v,v};
       };
       const objects: { v:number; draw:()=>void }[] = [];
-      // World-space landmarks keep their coordinates as the camera moves.
-      const hash = (x:number,z:number) => {
-        const value=Math.sin(x*127.1+z*311.7+zone*23.7)*43758.5453;
-        return value-Math.floor(value);
-      };
-      const tile = 6;
-      for(let dx=-10;dx<=10;dx++) for(let dz=-10;dz<=10;dz++) {
-        const gx=Math.floor(p.x/tile)+dx, gz=Math.floor(p.z/tile)+dz;
-        const x=(gx+hash(gx,gz))*tile, z=(gz+hash(gz,gx))*tile;
-        if(Math.hypot(x-wx,z-wz)<15) continue;
-        const size=.45+hash(gx+6,gz)*2.15;
-        const q=project(x,bed(x,z)-size*.42,z);
-        if(!q||q.v<.8||q.v>55||q.x<-W*.5||q.x>W*1.5)continue;
-        const radius=Math.min(310,size*560/q.v);
-        objects.push({v:q.v,draw:()=>{
-          ctx.globalAlpha=(1-siteBlend)*Math.min(1,q.v/2)*Math.exp(-q.v/(lit?28:16));
-          ctx.save();
-          ctx.beginPath();
-          ctx.ellipse(q.x,q.y,radius,radius*.46,-.12,0,Math.PI*2);
-          ctx.clip();
-          if(scenery.complete&&scenery.naturalWidth){
-            const iw=scenery.naturalWidth, ih=scenery.naturalHeight;
-            ctx.drawImage(scenery,iw*(.03+hash(gx,gz)*.22),ih*.66,iw*.13,ih*.20,q.x-radius,q.y-radius*.5,radius*2,radius);
-          } else {
-            ctx.fillStyle="#39545a";ctx.fillRect(q.x-radius,q.y-radius*.5,radius*2,radius);
+      // Project a continuous floor texture in world coordinates.
+      if (!seabed && scenery.complete && scenery.naturalWidth) {
+        const texture = document.createElement("canvas");
+        texture.width = texture.height = 512;
+        const brush = texture.getContext("2d");
+        if (brush) {
+          for (let row = 0; row < 2; row++) for (let col = 0; col < 2; col++) {
+            brush.save();
+            brush.translate(col * 512, row * 512);
+            brush.scale(col ? -1 : 1, row ? -1 : 1);
+            brush.drawImage(scenery, scenery.naturalWidth*.045, scenery.naturalHeight*.66,
+              scenery.naturalWidth*.24, scenery.naturalHeight*.27, 0, 0, 256, 256);
+            brush.restore();
           }
-          ctx.restore();
-        }});
+          seabed = ctx.createPattern(texture, "repeat");
+        }
       }
-      const sandStep=2;
-      for(let dx=-17;dx<=17;dx++)for(let dz=-17;dz<=17;dz++){
-        const gx=Math.floor(p.x/sandStep)+dx,gz=Math.floor(p.z/sandStep)+dz;
-        const x=(gx+hash(gx,gz))*sandStep,z=(gz+hash(gz,gx))*sandStep;
-        const q=project(x,bed(x,z),z);
-        if(!q||q.v<.9||q.v>34||q.x<0||q.x>W||q.y<0||q.y>H)continue;
-        objects.push({v:q.v,draw:()=>{
-          ctx.globalAlpha=(1-siteBlend)*(lit?.65:.39)*Math.exp(-q.v/22);
-          ctx.fillStyle=hash(gx-3,gz)>.55?"#a4aaa0":"#537c7c";
-          const pebble=Math.min(20,(1+hash(gz+1,gx)*14)/q.v);
-          ctx.beginPath();ctx.ellipse(q.x,q.y,pebble,pebble*.45,0,0,Math.PI*2);ctx.fill();
-        }});
+      if (seabed && siteBlend < 1) {
+        const height = Math.max(.8, 32.2-p.depth);
+        const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
+        const horizon = H/2-560*Math.tan(pitch);
+        ctx.fillStyle = seabed;
+        for (let row = Math.max(0, Math.ceil(horizon)); row < H; row += 2) {
+          const vertical = (row+1-H/2)/560;
+          const slope = Math.sin(pitch)+vertical*Math.cos(pitch);
+          if (slope <= 0) continue;
+          const ray = height/slope;
+          const forward = ray*(Math.cos(pitch)-vertical*Math.sin(pitch));
+          const pixels = 560*16/(512*ray);
+          const x = p.x+sin*forward, z = p.z+cos*forward;
+          const along = (x*cos-z*sin)*32;
+          const across = (x*sin+z*cos)*32;
+          seabed.setTransform(new DOMMatrix([
+            pixels*cos, pixels*sin, -pixels*sin, pixels*cos,
+            W/2-pixels*along, row+1-pixels*across,
+          ]));
+          ctx.globalAlpha = (1-siteBlend)*(lit?.96:.74)*Math.exp(-forward/(lit?52:30));
+          ctx.fillRect(0,row,W,2);
+        }
+        ctx.globalAlpha = 1;
       }
       function polygon(points: [number,number,number][], color: string, edge?: string) {
         const vertices=points.map(([x,y,z])=>project(x,y,z));
