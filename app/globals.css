@@ -231,6 +231,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .brief-grid h2 { margin: 10px 0 18px; font-size: 34px; line-height: 1.35; }
 .brief-grid p { line-height: 1.85; color: #617579; }
 .classroom-guide { line-height: 1.75; }
+.teacher-view-nav { justify-content: flex-start; margin-bottom: 20px; }
+.teacher-view-nav button[aria-pressed="true"] { background: var(--deep); border-color: var(--deep); color: white; }
+.teacher-page > .classroom-guide { max-width: 1000px; margin-inline: auto; background: white; border-radius: 16px; }
 .classroom-guide h1 { font-size: clamp(1.8rem, 4vw, 3rem); line-height: 1.25; }
 .classroom-guide section { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .classroom-guide img { display: block; width: 100%; height: auto; border-radius: 14px; }

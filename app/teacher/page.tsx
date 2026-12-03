@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ClassroomGuide } from "../ClassroomGuide";
 
 type GroupProgress = {
   group: string;
@@ -32,6 +33,7 @@ export default function TeacherPage() {
   const [groups, setGroups] = useState<GroupProgress[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [teacherView, setTeacherView] = useState<"progress" | "classroom">("progress");
   const [sessionNumber, setSessionNumber] = useState(1);
   const [startingSession, setStartingSession] = useState(false);
 
@@ -137,20 +139,28 @@ export default function TeacherPage() {
       <header>
         <div>
           <span>LIVE CLASSROOM VIEW</span>
-          <h1>教師即時進度總覽</h1>
-          <p>目前活動場次：<b>第 {sessionNumber} 場</b>　學生過關後自動同步；本頁每5秒更新一次。</p>
+          <h1>教師專用頁面</h1>
+          {teacherView === "progress" && <p>目前活動場次：<b>第 {sessionNumber} 場</b>　學生過關後自動同步；本頁每5秒更新一次。</p>}
         </div>
         <div className="teacher-controls">
+          {teacherView === "progress" && <>
           <b className={loading ? "updating" : ""}>{loading ? "更新中…" : "● 即時連線"}</b>
           <button className="new-session-button" onClick={() => void startNewSession()} disabled={startingSession}>
             {startingSession ? "建立中…" : "＋ 開始新場次"}
           </button>
           <button onClick={() => void loadProgress()}>立即更新</button>
+          </>}
           <button onClick={() => void logout()}>登出</button>
         </div>
       </header>
+      <nav className="teacher-controls teacher-view-nav" aria-label="教師頁面分頁">
+        <button type="button" aria-pressed={teacherView === "progress"} onClick={() => setTeacherView("progress")}>即時總覽</button>
+        <button type="button" aria-pressed={teacherView === "classroom"} onClick={() => setTeacherView("classroom")}>課堂學習</button>
+      </nav>
       {error ? <div className="teacher-error">{error}</div> : null}
-      <div className="teacher-groups">
+      {teacherView === "classroom" ? (
+        <ClassroomGuide missionLink={<a className="primary inline-link" href="/#briefing" target="_blank" rel="noreferrer">另開學生任務簡報</a>} />
+      ) : <div className="teacher-groups">
         {groupNames.map((groupName) => {
           const progress = groups.find((item) => item.group === groupName);
           const completedTasks = progress?.completed ?? [];
@@ -193,7 +203,7 @@ export default function TeacherPage() {
             </section>
           );
         })}
-      </div>
+      </div>}
     </main>
   );
 }
