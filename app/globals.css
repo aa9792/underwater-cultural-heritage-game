@@ -230,6 +230,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .brief-grid { padding: 50px clamp(25px, 6vw, 72px) 30px; display: grid; grid-template-columns: .9fr 1.1fr; gap: 70px; }
 .brief-grid h2 { margin: 10px 0 18px; font-size: 34px; line-height: 1.35; }
 .brief-grid p { line-height: 1.85; color: #617579; }
+.classroom-guide { line-height: 1.75; }
+.classroom-guide h1 { font-size: clamp(1.8rem, 4vw, 3rem); line-height: 1.25; }
+.classroom-guide section { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.classroom-guide img { display: block; width: 100%; height: auto; border-radius: 14px; }
+.classroom-guide li + li, .classroom-sandbox li + li { margin-top: .5rem; }
+.classroom-sandbox { margin: 1rem 0; padding: 1rem; border: 1px solid var(--line); border-radius: 12px; background: #f1f7ff; }
+.classroom-sandbox summary { font-weight: 700; }
 .demo-showcase { margin: 10px clamp(25px, 6vw, 72px) 32px; padding: clamp(24px, 4vw, 42px); border: 1px solid #86b4e4; border-radius: 24px; background: linear-gradient(135deg, #082b59, #155ea9); color: white; box-shadow: 0 22px 55px rgba(8, 43, 89, .2); }
 .demo-showcase-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
 .demo-showcase-head .eyebrow { color: #ffdc52; }
