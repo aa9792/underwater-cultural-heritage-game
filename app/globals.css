@@ -270,6 +270,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .rov-map-nav { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin:.5rem 0 0; }
 .rov-map-nav svg { width:220px; max-width:100%; height:auto; }
 .rov-map-nav figcaption { max-width:32ch; }
+.rov-instruments .rov-map-nav { display:grid; gap:5px; margin:0; width:100%; }
+.rov-instruments .rov-map-nav figcaption { font-size:.8rem; line-height:1.4; }
+.rov-photo-preview { max-width:360px; margin:1rem 0; }
+.rov-photo-preview img { width:100%; height:auto; }
+.rov-photo-preview a { color:#ffdf79; }
 @media (max-width:560px) {
   .rov-console { grid-template-columns:minmax(0,1fr); }
   .rov-instruments { grid-template-columns:repeat(3,minmax(0,1fr)); border-left:0; border-top:1px solid #486885; }

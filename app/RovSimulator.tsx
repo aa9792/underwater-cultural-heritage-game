@@ -19,7 +19,7 @@ const clues = [
 type Position = { x: number; z: number; depth: number; yaw: number };
 type Shot = { cell: string; png: string };
 type AxisBinding = { index: number; center: number; sign: number };
-const calibrationSteps = ["左搖桿往右", "左搖桿往前", "右搖桿往下"];
+const calibrationSteps = ["左搖桿往右", "左搖桿往前"];
 
 export default function RovSimulator({ onComplete }: { onComplete?: (zone: string) => void }) {
   const [zone, setZone] = useState(-1);
@@ -28,6 +28,7 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
   const [hint, setHint] = useState(0);
   const [message, setMessage] = useState("");
   const [shots, setShots] = useState<Shot[]>([]);
+  const [latestPhoto, setLatestPhoto] = useState("");
   const [calibration, setCalibration] = useState<{ center: number[]; bindings: AxisBinding[]; id: string } | null>(null);
   const [controllerStatus, setControllerStatus] = useState("尚未讀到手把");
   const mapping = useRef<{ id: string; bindings: AxisBinding[] } | null>(null);
@@ -79,6 +80,7 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
     setLight(false);
     setHint(0);
     setShots([]);
+    setLatestPhoto("");
     setMessage("");
     setZone(index);
   }
@@ -89,12 +91,15 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
   }
 
   photoAction.current = () => {
-    if (!lamp.current) { setMessage("海床太暗，先打開探照燈。"); return; }
+    if (!canvas.current) return;
+    const png = canvas.current.toDataURL("image/png");
+    setLatestPhoto(png);
+    if (!lamp.current) { setMessage("已拍照。請打開探照燈，再拍攝探方證據。"); return; }
     const target = aim.current;
-    if (!target || target.distance > 9) { setMessage("目標太遠或未對準。慢速靠近探方，把有文物的格子移到準星中央。"); return; }
-    if (target.distance < 2) { setMessage("距離太近，請後退並保留完整格位。"); return; }
-    if (!canvas.current || shots.some(shot => shot.cell === target.cell)) return;
-    const next = [...shots, { cell: target.cell, png: canvas.current.toDataURL("image/png") }];
+    if (!target || target.distance > 9) { setMessage("已拍照。探方太遠或未對準，請慢速靠近，把有文物的格子移到準星中央。"); return; }
+    if (target.distance < 2) { setMessage("已拍照。距離太近，請後退並保留完整格位。"); return; }
+    if (shots.some(shot => shot.cell === target.cell)) { setMessage("已拍照。這一格已記錄，請尋找另一格文物。"); return; }
+    const next = [...shots, { cell: target.cell, png }];
     setShots(next);
     setMessage(next.length === 2 ? "兩格皆已拍攝。依北向和格位對照考古盒。" : "已記錄一格，請尋找第二件線索。");
   };
@@ -108,7 +113,7 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
     const [landscape, bearing, depth, range, evidence] = area;
     const wx = Math.sin(bearing * R) * range;
     const wz = Math.cos(bearing * R) * range;
-    const bed = (x: number, z: number) => depth + Math.sin(x * .14 + zone) * 1.25 + Math.cos(z * .11) * .8;
+    const bed = (x: number, z: number) => 32.2 + (depth-24)*.035 + Math.sin(x * .14 + zone) * .65 + Math.cos(z * .11) * .35;
     const rocks = Array.from({ length: 34 }, (_, j) => {
       const angle = j * 2.399 + zone;
       const radius = 12 + j * 2.1;
@@ -137,7 +142,11 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
       const driving = !!pad && !calibrationActive.current && !document.hidden && document.hasFocus();
       const yaw = driving ? control(0, axis(0)) : 0;
       const thrust = driving ? control(1, -axis(1)) : 0;
-      const dive = driving ? control(2, axis(3)) + Number(!!pad?.buttons[7]?.pressed) - Number(!!pad?.buttons[6]?.pressed) : 0;
+      const trigger = (index:number) => {
+        const value = pad?.buttons[index]?.value ?? 0;
+        return value > .15 ? value : 0;
+      };
+      const dive = driving ? trigger(6) - trigger(7) : 0;
       const pitch = Math.max(-.18, Math.min(.38, .17 + (driving && !profile ? axis(2) : 0) * .22));
       const hover = !yaw && !thrust && !dive;
       p.yaw += Math.max(-1, Math.min(1, yaw)) * dt * 1.35;
@@ -302,11 +311,7 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
           {hud.warning && <strong className="rov-warning" role="alert">{hud.warning}</strong>}
         </div>
         <aside className="rov-instruments" aria-label="航行儀表">
-          <div className="rov-attitude" aria-label={`攝影機下視 ${hud.pitch} 度`}>
-            <span className="rov-horizon" style={{ transform: `translateY(${hud.pitch}px)` }} />
-            <span className="rov-reticle">─⌃─</span>
-          </div>
-          <small>攝影機俯角 {hud.pitch}°</small>
+          <RovNavigation x={hud.x} z={hud.z} heading={hud.heading} bearing={area[1]} distance={area[3]} hint={hint} />
           <dl><div><dt>水深</dt><dd>{hud.depth.toFixed(1)} m</dd></div><div><dt>距海床</dt><dd>{hud.altitude.toFixed(1)} m</dd></div></dl>
           <div className="rov-compass" aria-label={`方位 ${hud.heading} 度`}>
             <div className="rov-compass-ring" style={{ transform: `rotate(${-hud.heading}deg)` }}>
@@ -319,18 +324,15 @@ export default function RovSimulator({ onComplete }: { onComplete?: (zone: strin
         </aside>
       </div>
       <p>{controllerStatus}</p>
-      <details className="rov-navigation" open>
-        <summary>海域導航圖</summary>
-        <RovNavigation x={hud.x} z={hud.z} heading={hud.heading} bearing={area[1]} distance={area[3]} hint={hint} />
-      </details>
       <button type="button" onClick={calibrate}>{calibration ? "記錄這個方向" : "手把校正"}</button>
       {calibration ? <p role="status">請把「{calibrationSteps[calibration.bindings.length]}」推到底並保持，再用滑鼠點上方按鈕。</p> : <p>開始校正前，先放開兩支搖桿和扳機。</p>}
-      <p>左搖桿航行與轉向，右搖桿向下下潛、向上上浮。兩支搖桿與扳機放開即可定點懸停。A 拍照，B 開關燈。</p>
-      <p>提示：{hint===0?`沿 ${Math.round(area[1]/45)*45}° 附近扇形搜尋，先下潛至約 ${area[2]-5} m。`:hint===1?`以投放點為起點，搜索 ${area[1]}° 附近、離投放點約 ${Math.round(area[3]/10)*10} m 的海床。`:"找到船體後，沿外側搜尋金色探方，開燈觀察。將有文物的格子置於準星中央，保持適當距離拍照。"}</p>
+      <p>左搖桿航行與轉向，LT 下潛、RT 上浮。放開左搖桿和扳機即可定點懸停。A 拍照，B 開關燈。</p>
+      <p>提示：{hint===0?`沿 ${Math.round(area[1]/45)*45}° 附近扇形搜尋，先下潛至約 25 m。`:hint===1?`以投放點為起點，搜索 ${area[1]}° 附近、離投放點約 ${Math.round(area[3]/10)*10} m 的海床。`:"找到船體後，沿外側搜尋金色探方。開燈並將有文物的格子置於準星中央，保持適當距離拍照。"}</p>
       <button type="button" onClick={()=>setHint(Math.min(2,hint+1))}>下一個提示</button>{" "}
       <button type="button" onClick={()=>{if(window.confirm("返回區域選擇？本次尚未下載的照片會清除。"))setZone(-1);}}>返回區域選擇</button>
       <p role="status">{message || "從水面下潛，搜尋沉船與兩格文物線索。"}</p>
       <p>探方方位：北在上，左西右東。北排 A1・A2・A3，南排 B1・B2・B3。</p>
+      {latestPhoto && <figure className="rov-photo-preview"><img src={latestPhoto} alt="最近一次拍下的 ROV 水下影像" /><figcaption>最近一次拍照</figcaption><a href={latestPhoto} download="ROV-水下照片.png">下載這張照片</a></figure>}
       <div className="rov-zones">{shots.map(s=><a key={s.cell} href={s.png} download={`ROV-區域${zone+1}-${s.cell}.png`}><img src={s.png} alt={s.cell+" 探方拍攝紀錄"} />下載 {s.cell} 照片</a>)}</div>
       {shots.length===2&&onComplete&&<button type="button" className="primary" onClick={()=>onComplete(String(zone+1))}>確認兩張證據，回到船名檢核</button>}
     </>}
@@ -360,6 +362,6 @@ function RovNavigation({ x,z,heading,bearing,distance,hint }: {
       <line x1="110" y1="110" x2={px} y2={py} stroke="#98dcef" strokeDasharray="3 4" />
       <path d="M0 -9 L6 6 L0 3 L-6 6 Z" transform={`translate(${px},${py}) rotate(${heading})`} fill="#89e6f7" stroke="#081721" />
     </svg>
-    <figcaption>白點是投放點，藍色箭頭是 ROV，黃色區域是提示搜索範圍。離投放點 {Math.hypot(x,z).toFixed(1)} m。</figcaption>
+    <figcaption><strong>距沉船約 {Math.hypot(x-distance*Math.sin(bearing*R),z-distance*Math.cos(bearing*R)).toFixed(0)} m</strong><br />水平距離 · 白點是投放點，藍箭頭是 ROV，黃色是搜尋區。</figcaption>
   </figure>;
 }
