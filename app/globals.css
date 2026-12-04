@@ -609,6 +609,30 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .teacher-route div.current { outline: 2px solid var(--sea); background: #e5f4ef; color: var(--teal); }
 .teacher-groups > section > p { margin: 0; color: #8a9997; font-size: 10px; }
 .teacher-page { min-height: 100vh; }
+.teacher-dashboard.teacher-rov-view { padding: .625rem clamp(.5rem, 2vw, 1.5rem) 1.5rem; }
+.teacher-rov-view > header {
+  flex-direction: row;
+  align-items: center;
+  gap: .5rem;
+  max-width: 1100px;
+  margin: 0 auto .375rem;
+}
+.teacher-rov-view > header span { display: none; }
+.teacher-rov-view > header h1 { margin: 0; font-size: clamp(1.125rem, 2.5vw, 1.5rem); }
+.teacher-rov-view > .teacher-view-nav { max-width: 1100px; margin: 0 auto .5rem; justify-content: center; gap: .375rem; }
+.teacher-rov-view > .teacher-view-nav button,
+.teacher-rov-view > header button { padding: .375rem .625rem; min-height: 2.25rem; }
+.teacher-rov-view > .rov-simulator { margin: 0 auto; padding: clamp(.5rem, 1.5vw, 1rem); }
+.teacher-rov-view .rov-simulator h2 { margin: 0 0 .375rem; }
+.teacher-rov-view .rov-simulator nav { gap: .375rem; margin-bottom: .375rem; }
+.teacher-rov-view .rov-camera canvas { max-height: max(180px, calc(100dvh - 13rem)); object-fit: contain; }
+.teacher-rov-view .rov-instruments { gap: .375rem; }
+.teacher-rov-view .rov-instruments .rov-map-nav svg { max-height: clamp(56px, 19dvh, 136px); justify-self: center; }
+.teacher-rov-view .rov-compass { max-width: clamp(56px, 14dvh, 92px); }
+.teacher-rov-view .rov-sonar svg { max-height: max(150px, calc(100dvh - 19rem)); }
+@media (max-width:560px) {
+  .teacher-rov-view .rov-camera canvas { max-height: max(150px, calc(100dvh - 22rem)); }
+}
 .teacher-controls { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .teacher-controls button { min-height: 38px; padding: 0 12px; border: 1px solid #9bb5b0; border-radius: 8px; background: white; color: #45676b; cursor: pointer; font-weight: 800; }
 .teacher-controls button.new-session-button { border-color: #d3a900; background: #ffdc52; color: #4f3e00; }

@@ -136,7 +136,7 @@ export default function TeacherPage() {
 
   const groupNames = ["藍組", "黃組", "紅組", "綠組"];
   return (
-    <main className="teacher-dashboard teacher-page">
+    <main className={`teacher-dashboard teacher-page${teacherView === "rov" ? " teacher-rov-view" : ""}`}>
       <header>
         <div>
           <span>LIVE CLASSROOM VIEW</span>
@@ -158,7 +158,12 @@ export default function TeacherPage() {
         <button type="button" aria-pressed={teacherView === "progress"} onClick={() => setTeacherView("progress")}>即時總覽</button>
         <button type="button" aria-pressed={teacherView === "classroom"} onClick={() => setTeacherView("classroom")}>課堂學習</button>
         <button type="button" aria-pressed={teacherView === "schedule"} onClick={() => setTeacherView("schedule")}>課程流程</button>
-        <button type="button" aria-pressed={teacherView === "rov"} onClick={() => setTeacherView("rov")}>ROV 模擬</button>
+        <button type="button" aria-pressed={teacherView === "rov"} onClick={() => {
+          if (teacherView !== "rov") {
+            setTeacherView("rov");
+            window.scrollTo({ top: 0, behavior: "instant" });
+          }
+        }}>ROV 模擬</button>
       </nav>
       {error ? <div className="teacher-error">{error}</div> : null}
       {teacherView === "rov" ? <RovSimulator /> : teacherView === "schedule" ? <CourseSchedule /> : teacherView === "classroom" ? (
