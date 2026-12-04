@@ -1,7 +1,9 @@
 import * as T from "three";
 
 export function floorDepth(x: number, z: number, seed: number) {
-  return 30 - .38 * Math.sin(x * .17 + seed) - .32 * Math.cos(z * .21);
+  const siteBlend=Math.min(1,Math.max(0,(Math.hypot(x,z-36)-9)/12));
+  return 30 - .38 * Math.sin(x * .17 + seed) - .32 * Math.cos(z * .21)
+    + siteBlend*(.65*Math.sin(x*.28+Math.cos(z*.19)*1.7)+.40*Math.cos(z*.34+x*.17));
 }
 
 export function randomSequence(seed: number) {

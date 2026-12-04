@@ -2,6 +2,7 @@
 
 import { createRovWorld } from "../components/rov3d/RovWorld";
 import { floorDepth } from "../lib/rov3d/terrainGenerator";
+import { createSchool } from "../lib/rov3d/fishSchool";
 
 import { useEffect, useRef, useState } from "react";
 
@@ -179,6 +180,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       return;
     }
     const bed = (x:number,z:number) => floorDepth(x,z,zone);
+    const updateFish = createSchool(world.clearance);
     let frame = 0;
     let last = 0;
     let report = 0;
@@ -217,11 +219,8 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       const nextClearance = obstacles(nx,nz,nd);
       const floorContact = nd > bed(nx,nz)-.8 && (dive > 0 || !!thrust);
       const objectContact = nextClearance < .65 && nextClearance < clearance && (!!thrust || dive > 0);
-      const fish = Array.from({ length: 22 }, (_, j) => {
-        const t = time * .001 + j * .19;
-        return { x: Math.sin(t*.31+j*.8)*24, z: 29 + Math.cos(t*.29+j*.8)*24, y: 24 + Math.sin(t+j)*3 + j%5 };
-      });
-      const fishContact = fish.some(f => Math.hypot(f.x-nx, f.z-nz, f.y-nd) < 1.05);
+      const fish = updateFish(dt,time);
+      const fishContact = fish.some(({position:f}) => Math.hypot(f.x-nx,f.z-nz,f.y-nd) < .68);
       const hit = floorContact || objectContact || fishContact;
       if (hit && !contact) {
         impactUntil = time + 850;

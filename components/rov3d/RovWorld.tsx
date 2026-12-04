@@ -3,7 +3,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { generateScene } from "../../lib/rov3d/sceneGenerator";
 
 export type Pose = { x:number; z:number; depth:number; yaw:number };
-export type Fish = { x:number; y:number; z:number };
+export type Fish = { position:T.Vector3; size:number; yaw:number; phase:number };
 
 export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:readonly number[], clues:readonly string[], modelUrl?:string) {
   const renderer=new T.WebGLRenderer({canvas, antialias:true, preserveDrawingBuffer:true, powerPreference:"high-performance"});
@@ -36,13 +36,23 @@ export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:
   marker("N ↑",0,-28.98,33.15,.62);
   const camera=new T.PerspectiveCamera(56,960/520,.12,95);
   const target=new T.Vector3();
-  const lamp=new T.SpotLight("#d5efe3",140,24,.47,.65,1.6);
+  const lamp=new T.SpotLight("#d8eee7",220,29,.44,.62,1.65);
   scene.add(lamp,lamp.target);
-  const fishBody=new T.SphereGeometry(1,8,6).scale(.34,.085,.10);
-  const fishMaterial=new T.MeshStandardMaterial({color:"#8b9c92",metalness:.35,roughness:.67});
+  const fishBody=new T.LatheGeometry([new T.Vector2(0,-.55),new T.Vector2(.06,-.41),
+    new T.Vector2(.18,-.14),new T.Vector2(.20,.13),new T.Vector2(.13,.36),new T.Vector2(0,.51)],10)
+    .rotateZ(-Math.PI/2).scale(1,1.14,.63);
+  const fishMaterial=new T.MeshStandardMaterial({color:"#8b9c92",metalness:.35,roughness:.67,side:T.DoubleSide});
+  const fin=(vertices:number[])=>{
+    const geometry=new T.BufferGeometry().setAttribute("position",new T.Float32BufferAttribute(vertices,3));
+    geometry.computeVertexNormals();return geometry;
+  };
   const school=new T.InstancedMesh(fishBody,fishMaterial,22);
+  const tails=new T.InstancedMesh(fin([0,0,0,-.36,.22,0,-.22,0,0, 0,0,0,-.22,0,0,-.37,-.20,0]),fishMaterial,22);
+  const fins=new T.InstancedMesh(fin([.19,-.07,0,-.18,-.15,.29,-.02,-.03,0, .19,-.07,0,-.02,-.03,0,-.18,-.15,-.29,
+    .15,.16,0,-.12,.35,0,-.27,.11,0]),fishMaterial,22);
   school.frustumCulled=false;
-  map.add(school);
+  tails.frustumCulled=fins.frustumCulled=false;
+  map.add(school,tails,fins);
   const dust=new Float32Array(450*3);
   for(let i=0;i<dust.length;i+=3) {
     dust[i]=Math.sin(i*73.71)*48;
@@ -55,6 +65,7 @@ export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:
   const dummy=new T.Object3D();
   const sample=new T.Vector3();
   const point=new T.Vector3();
+  const tailOffset=new T.Vector3();
   const raycaster=new T.Raycaster();
   let disposed=false;
   const background=new T.Color();
@@ -103,12 +114,20 @@ export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:
       scene.background=background;
       (scene.fog as T.FogExp2).color.copy(background);
       fish.forEach((f,index)=>{
-        dummy.position.set(f.x,-f.y,f.z);
-        dummy.rotation.y=time*.00026+index*.4;
+        dummy.position.set(f.position.x,-f.position.y,f.position.z);
+        dummy.rotation.y=f.yaw;
+        dummy.scale.setScalar(f.size);
         dummy.updateMatrix();
         school.setMatrixAt(index,dummy.matrix);
+        fins.setMatrixAt(index,dummy.matrix);
+        tailOffset.set(-.50*f.size,0,0).applyAxisAngle(T.Object3D.DEFAULT_UP,f.yaw);
+        dummy.position.add(tailOffset);
+        dummy.rotation.y+=Math.sin(time*.0052+f.phase)*.36;
+        dummy.updateMatrix();
+        tails.setMatrixAt(index,dummy.matrix);
       });
       school.instanceMatrix.needsUpdate=true;
+      tails.instanceMatrix.needsUpdate=fins.instanceMatrix.needsUpdate=true;
       particles.position.y=Math.sin(time*.00042)*.24;
       renderer.render(scene,camera);
       let best:{cell:string;distance:number;score:number;clue:string}|null=null;
