@@ -1,3 +1,5 @@
+import { renderExplorationScore } from "./explorationScore";
+
 export const defaultMix={musicEnabled:true,music:.75,ambient:.45,effects:.55,muted:false};
 export type AudioMix=typeof defaultMix;
 export function readMix():AudioMix {
@@ -24,18 +26,11 @@ export class AudioManager {
     this.master.gain.value=0;
     this.master.connect(c.destination);
     [this.music,this.ambient,this.effects].forEach(g=>g.connect(this.master));
-    // Original synthesized pad. Integer cycles share a seamless 16-second phrase.
-    const duration=16;
-    const music=c.createBuffer(1,c.sampleRate*duration,c.sampleRate);
-    const samples=music.getChannelData(0);
-    for(let i=0;i<samples.length;i++){
-      const t=i/c.sampleRate,u=t/duration;
-      samples[i]=([110.25,165.375,220.5,261.625,330.75].reduce((sum,h,j)=>{
-        const phase=2*Math.PI*h*t+Math.sin(2*Math.PI*u)*.4;
-        return sum+(Math.sin(phase)+.22*Math.sin(phase*2))*(.62+.27*Math.cos(2*Math.PI*u*(j%2+1)+j))/(j+2);
-      },0))*.52;
-    }
-    const pad=c.createBufferSource();pad.buffer=music;pad.loop=true;pad.connect(this.music);pad.start();
+    const {sampleRate,left,right}=renderExplorationScore();
+    const music=c.createBuffer(2,left.length,sampleRate);
+    music.getChannelData(0).set(left);
+    music.getChannelData(1).set(right);
+    const score=c.createBufferSource();score.buffer=music;score.loop=true;score.connect(this.music);score.start();
     const water=c.createBuffer(1,c.sampleRate*4,c.sampleRate);
     const noise=water.getChannelData(0);
     let low=0;
