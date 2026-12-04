@@ -1,0 +1,1 @@
+ALTER TABLE `group_progress` ADD `claimant` text DEFAULT '' NOT NULL;

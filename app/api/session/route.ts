@@ -24,9 +24,14 @@ const ensureSession = async () => {
   return row ?? { sessionNumber: 1, updatedAt: new Date().toISOString() };
 };
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    return Response.json(await ensureSession());
+    const session = await ensureSession();
+    const claimant = request.headers.get("X-Group-Claimant") ?? "";
+    const { results } = await env.DB.prepare(
+      "SELECT group_name AS name, claimant = ? AS mine FROM group_progress WHERE claimant <> '' AND EXISTS (SELECT 1 FROM activity_session WHERE key = 'current' AND session_number = ?)",
+    ).bind(claimant, session.sessionNumber).all<{ name: string; mine: number }>();
+    return Response.json({ ...session, occupied: results.map(row => row.name), ownGroup: results.find(row => row.mine)?.name }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return Response.json(
       { error: error instanceof Error ? error.message : "無法讀取活動場次" },
@@ -40,16 +45,15 @@ export async function POST(request: Request) {
     return Response.json({ error: "需要教師登入" }, { status: 401 });
   }
   try {
-    const current = await ensureSession();
-    const nextSession = current.sessionNumber + 1;
+    await ensureSession();
     const updatedAt = new Date().toISOString();
-    await env.DB.batch([
+    const [session] = await env.DB.batch<{ sessionNumber: number }>([
       env.DB.prepare(
-        "UPDATE activity_session SET session_number = ?, updated_at = ? WHERE key = 'current'",
-      ).bind(nextSession, updatedAt),
+        "UPDATE activity_session SET session_number = session_number + 1, updated_at = ? WHERE key = 'current' RETURNING session_number AS sessionNumber",
+      ).bind(updatedAt),
       env.DB.prepare("DELETE FROM group_progress"),
     ]);
-    return Response.json({ sessionNumber: nextSession, updatedAt });
+    return Response.json({ sessionNumber: session.results[0].sessionNumber, updatedAt });
   } catch (error) {
     return Response.json(
       { error: error instanceof Error ? error.message : "無法建立新場次" },

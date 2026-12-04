@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import { env } from "cloudflare:workers";
 import { getDb } from "../../../db";
 import { groupProgress } from "../../../db/schema";
@@ -38,7 +37,9 @@ export async function GET(request: Request) {
     const db = getDb();
     const rows = await db.select().from(groupProgress);
     return Response.json({
-      groups: rows.map((row) => ({ ...row, completed: parseCompleted(row.completed) })),
+      groups: rows.map(({ group, teamName, members, completed, updatedAt }) => ({
+        group, teamName, members, updatedAt, completed: parseCompleted(completed),
+      })),
     });
   } catch (error) {
     return Response.json(
@@ -56,10 +57,16 @@ export async function POST(request: Request) {
       members?: string;
       completed?: string[];
       sessionNumber?: number;
+      claimant?: string;
+      claimOnly?: boolean;
     };
     const group = payload.group?.trim() ?? "";
     if (!allowedGroups.has(group)) {
       return Response.json({ error: "小組色別不正確" }, { status: 400 });
+    }
+    const claimant = payload.claimant ?? "";
+    if (!/^[0-9a-f-]{36}$/i.test(claimant)) {
+      return Response.json({ error: "請重新整理，再登記組別" }, { status: 400 });
     }
     const session = await env.DB.prepare(
       "SELECT session_number AS sessionNumber FROM activity_session WHERE key = 'current'",
@@ -71,34 +78,32 @@ export async function POST(request: Request) {
       );
     }
 
+    if (payload.claimOnly === true) {
+      const result = await env.DB.prepare(`
+        INSERT INTO group_progress (group_name, claimant, updated_at)
+        SELECT ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM activity_session WHERE key = 'current' AND session_number = ?)
+          AND NOT EXISTS (SELECT 1 FROM group_progress WHERE claimant = ? AND group_name <> ?)
+        ON CONFLICT(group_name) DO UPDATE SET claimant = excluded.claimant
+        WHERE group_progress.claimant IN ('', excluded.claimant)
+      `).bind(group, claimant, new Date().toISOString(), session.sessionNumber, claimant, group).run();
+      return result.meta.changes ? Response.json({ claimed: true }) :
+        Response.json({ error: "這個組別已被登記，或活動場次已更新。", code: "group_unavailable" }, { status: 409 });
+    }
+
     const incoming = Array.isArray(payload.completed)
       ? payload.completed.filter((item) => allowedTasks.has(item))
       : [];
-    const db = getDb();
-    const [existing] = await db.select().from(groupProgress).where(eq(groupProgress.group, group)).limit(1);
-    const merged = [...new Set([...(existing ? parseCompleted(existing.completed) : []), ...incoming])];
-    const values = {
-      group,
-      teamName: payload.teamName?.trim().slice(0, 80) ?? "",
-      members: payload.members?.trim().slice(0, 200) ?? "",
-      completed: JSON.stringify(merged),
-      updatedAt: new Date().toISOString(),
-    };
-
-    await db
-      .insert(groupProgress)
-      .values(values)
-      .onConflictDoUpdate({
-        target: groupProgress.group,
-        set: {
-          teamName: values.teamName,
-          members: values.members,
-          completed: values.completed,
-          updatedAt: values.updatedAt,
-        },
-      });
-
-    return Response.json({ group: { ...values, completed: merged } });
+    const result = await env.DB.prepare(`
+      UPDATE group_progress SET team_name = ?, members = ?, updated_at = ?,
+        completed = (SELECT json_group_array(value) FROM
+          (SELECT value FROM json_each(group_progress.completed) UNION SELECT value FROM json_each(?)))
+      WHERE group_name = ? AND claimant = ?
+        AND EXISTS (SELECT 1 FROM activity_session WHERE key = 'current' AND session_number = ?)
+    `).bind(payload.teamName?.trim().slice(0, 80) ?? "", payload.members?.trim().slice(0, 200) ?? "",
+      new Date().toISOString(), JSON.stringify(incoming), group, claimant, session.sessionNumber).run();
+    return result.meta.changes ? Response.json({ saved: true }) :
+      Response.json({ error: "本裝置尚未登記此組別", code: "group_unavailable" }, { status: 409 });
   } catch (error) {
     return Response.json(
       { error: error instanceof Error ? error.message : "無法同步小組進度" },

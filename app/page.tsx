@@ -203,6 +203,21 @@ export default function Home() {
   const [shuffledToolCards, setShuffledToolCards] = useState([...toolMemoryCards]);
   const [syncStatus, setSyncStatus] = useState("");
   const [sessionNumber, setSessionNumber] = useState<number | null>(null);
+  const sessionRef = useRef<number | null>(null);
+  const [occupiedGroups, setOccupiedGroups] = useState<string[]>([]);
+  const [claimedGroup, setClaimedGroup] = useState("");
+  const [groupNotice, setGroupNotice] = useState("");
+  const [claiming, setClaiming] = useState(false);
+  const claimInFlight = useRef(false);
+
+  function deviceClaimant() {
+    const key = "deep-sea-group-claimant";
+    const stored = localStorage.getItem(key);
+    if (stored) return stored;
+    const created = crypto.randomUUID();
+    localStorage.setItem(key, created);
+    return created;
+  }
   const [morsePlaying, setMorsePlaying] = useState(false);
   const morseCancelRef = useRef<(() => void) | null>(null);
 
@@ -365,7 +380,7 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded || sessionNumber === null) return;
     localStorage.setItem("deep-sea-learning-state-v7", JSON.stringify({ answers, completed, sessionNumber }));
   }, [answers, completed, sessionNumber, loaded]);
 
@@ -374,9 +389,9 @@ export default function Home() {
     let activeCheck = true;
     const checkSession = async () => {
       try {
-        const response = await fetch("/api/session/", { cache: "no-store" });
+        const response = await fetch("/api/session/", { cache: "no-store", headers: { "X-Group-Claimant": deviceClaimant() } });
         if (!response.ok) return;
-        const data = (await response.json()) as { sessionNumber?: number };
+        const data = (await response.json()) as { sessionNumber?: number; occupied?: string[]; ownGroup?: string };
         const remoteSession = data.sessionNumber;
         if (!remoteSession || !activeCheck) return;
 
@@ -390,6 +405,8 @@ export default function Home() {
         }
 
         if (storedSession !== null && storedSession !== remoteSession) {
+          setClaimedGroup("");
+          setGroupNotice("");
           setAnswers({});
           setCompleted([]);
           setMessage(`教師已開啟第 ${remoteSession} 場活動，舊紀錄已清除，請重新填寫小組資料。`);
@@ -397,6 +414,13 @@ export default function Home() {
           setActive("briefing");
           window.location.hash = "briefing";
           window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        sessionRef.current = remoteSession;
+        setOccupiedGroups(data.occupied ?? []);
+        if (data.ownGroup) {
+          setClaimedGroup(data.ownGroup);
+          setAnswers(current => current.teamGroup === data.ownGroup ? current :
+            { ...current, teamGroup: data.ownGroup!, currentRound: "1" });
         }
         setSessionNumber(remoteSession);
       } catch { /* retain local work until the connection returns */ }
@@ -439,10 +463,12 @@ export default function Home() {
           members: answers.members ?? "",
           completed: nextCompleted,
           sessionNumber,
+          claimant: deviceClaimant(),
         }),
       });
       if (response.status === 409) {
-        setSyncStatus("教師已開啟新場次，正在重新載入…");
+        const data = await response.json();
+        setSyncStatus(data.error ?? "無法同步本組進度");
         return;
       }
       if (!response.ok) throw new Error("sync failed");
@@ -452,13 +478,34 @@ export default function Home() {
     }
   };
 
-  const selectGroup = (group: string) => {
-    setAnswers((current) => ({
-      ...current,
-      teamGroup: group,
-      currentRound: group ? "1" : "",
-    }));
-    setMessage("");
+  const selectGroup = async (group: string) => {
+    if (!group || sessionNumber === null || claimInFlight.current) return;
+    claimInFlight.current = true;
+    setClaiming(true);
+    setGroupNotice("");
+    try {
+      const response = await fetch("/api/progress/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ group, sessionNumber, claimant: deviceClaimant(), claimOnly: true }),
+      });
+      const data = await response.json();
+      if (sessionRef.current !== sessionNumber) return;
+      if (!response.ok) {
+        setGroupNotice(data.error ?? "目前無法登記組別，請再試一次。");
+        return;
+      }
+      const previous = answers.teamGroup;
+      if (previous && previous !== group) setCompleted([]);
+      setAnswers(current => ({ ...(previous && previous !== group ? {} : current), teamGroup: group, currentRound: "1" }));
+      setClaimedGroup(group);
+      setMessage("");
+    } catch {
+      setGroupNotice("連線失敗，請再選一次組別。");
+    } finally {
+      claimInFlight.current = false;
+      setClaiming(false);
+    }
   };
 
   const matchedToolPairs = (answers.toolsMemory ?? "").split("|").filter(Boolean);
@@ -487,7 +534,7 @@ export default function Home() {
 
   const currentTask = tasks.find((task) => task.id === active);
   const progress = Math.round((completed.length / tasks.length) * 100);
-  const selectedGroup = answers.teamGroup ?? "";
+  const selectedGroup = claimedGroup;
   const rovRecordKey = selectedGroup && sessionNumber !== null ? `rov-photos:${sessionNumber}:${selectedGroup}` : undefined;
 
   useEffect(() => {
@@ -813,14 +860,15 @@ export default function Home() {
           <p className="eyebrow">調查隊資料　{sessionNumber ? `第 ${sessionNumber} 場` : "連線中"}</p>
           <label className="field">
             <span>小組色別</span>
-            <select value={answers.teamGroup ?? ""} onChange={(e) => selectGroup(e.target.value)}>
+            <select value={selectedGroup} disabled={claiming || sessionNumber === null || Boolean(selectedGroup)} onChange={(e) => void selectGroup(e.target.value)}>
               <option value="">請選擇組別</option>
-              <option value="藍組">藍組</option>
-              <option value="黃組">黃組</option>
-              <option value="紅組">紅組</option>
-              <option value="綠組">綠組</option>
+              {["藍組", "黃組", "紅組", "綠組"].map(group => {
+                const taken = group !== selectedGroup && occupiedGroups.includes(group);
+                return <option key={group} value={group} disabled={taken}>{group}{taken ? "（已登記）" : ""}</option>;
+              })}
             </select>
           </label>
+          <p role="status">{groupNotice || (claiming ? "正在登記組別…" : selectedGroup ? "本場次組別已鎖定；重新整理可繼續。" : "每個色組只限一隊登記。")}</p>
           <Field label="小組名稱" value={answers.teamName ?? ""} onChange={(v) => update("teamName", v)} placeholder="例如：藍鯨隊" />
           <Field label="三位成員" value={answers.members ?? ""} onChange={(v) => update("members", v)} placeholder="以頓號分隔姓名" />
           <div className={`rotation-now ${rovAllowed ? "rov-turn" : ""}`}>
