@@ -1268,7 +1268,7 @@ export default function Home() {
                   className={`morse-play-btn ${morsePlaying ? "playing" : ""}`}
                   onClick={toggleMorseAudio}
                 >
-                  <span>{morsePlaying ? "■ 停止播放電報音" : "🔊 播放電報聲音 (SOS · SINKING)"}</span>
+                  <span>{morsePlaying ? "■ 停止播放電報音" : "🔊 播放電報聲音"}</span>
                 </button>
                 {morsePlaying ? (
                   <div className="morse-visualizer" aria-label="摩斯音訊播放中">
