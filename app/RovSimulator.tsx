@@ -7,7 +7,7 @@ import type { SonarRange } from "../lib/rov3d/sonar";
 import { regions } from "../lib/rov3d/regions";
 import { trailFor, wreckLayout } from "../lib/rov3d/exploration";
 import { createSchool } from "../lib/rov3d/fishSchool";
-import { surveys } from "../lib/rov3d/survey";
+import { evidencePhotos, isEvidenceDistance, surveys } from "../lib/rov3d/survey";
 import RovControllerGuide from "./RovControllerGuide";
 
 import { useEffect, useRef, useState } from "react";
@@ -116,6 +116,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
   const trail=trailFor(mapSeed,clueCount);
   const [message, setMessage] = useState("");
   const [shots, setShots] = useState<Shot[]>([]);
+  const shotRef = useRef<Shot[]>([]);
   const [latestPhoto, setLatestPhoto] = useState("");
   const [calibration, setCalibration] = useState<{ center: number[]; bindings: AxisBinding[]; id: string } | null>(null);
   const [controllerStatus, setControllerStatus] = useState("尚未讀到手把");
@@ -175,7 +176,8 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
     aim.current = null;
     setLight(false);
     setHint(0);
-    setShots([]);
+    shotRef.current = recordKey ? evidencePhotos(index, readRovPhotos(recordKey)) : [];
+    setShots(shotRef.current);
     setLatestPhoto("");
     setMessage("");
     setZone(index);
@@ -201,7 +203,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
     const pose=position.current;
     const heading=(Math.round(pose.yaw/R)%360+360)%360;
     const target=aim.current;
-    const evidenceLabel=target&&target.distance>=2&&target.distance<=9
+    const evidenceLabel=target&&isEvidenceDistance(target.distance)
       ? ` · 探方 ${target.cell} · ${target.clue ?? ""} · 北排 A / 南排 B` : "";
     ink.font="16px sans-serif";
     ink.fillStyle="#e4f8fa";
@@ -219,18 +221,25 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       }
       return true;
     };
-    const saved = save("航拍");
-    if (!lamp.current) { setMessage("已拍照。請打開探照燈，再拍攝探方證據。"); return; }
+    if (lamp.current && target && isEvidenceDistance(target.distance)) {
+      if (shotRef.current.some(shot => shot.cell === target.cell)) {
+        setMessage("這格證據已保留，沒有覆蓋。請拍攝另一格文物。");
+        return;
+      }
+      const next = [...shotRef.current, { cell: target.cell, png }];
+      shotRef.current = next;
+      setShots(next);
+      const evidenceSaved = save(target.cell);
+      setMessage((next.length === 2 ? "兩格已拍齊，請按「確認兩張證據」。" : "已保留第一格證據，請找另一格文物。") +
+        (evidenceSaved === false ? " 此裝置無法儲存，請先下載照片。" : ""));
+      return;
+    }
+    save("航拍");
+    if (!lamp.current) { setMessage("已拍一般照片。請開燈，再將準星對準探方文物。"); return; }
     const discoveryMessage=discover.current();
     if(discoveryMessage) { audio.current?.event("discovery");setMessage(discoveryMessage); return; }
-    if(discovered.current<=clueCount){setMessage("已拍照。先依導航搜尋並拍下線索，再辨識沉船。");return;}
-    if (!target || target.distance > 9) { setMessage("已拍照。探方太遠或未對準，請慢速靠近，把有文物的格子移到準星中央。"); return; }
-    if (target.distance < 2) { setMessage("已拍照。距離太近，請後退並保留完整格位。"); return; }
-    if (shots.some(shot => shot.cell === target.cell)) { setMessage("已拍照。這一格已記錄，請尋找另一格文物。"); return; }
-    const next = [...shots, { cell: target.cell, png }];
-    setShots(next);
-    const evidenceSaved = save(target.cell);
-    setMessage(saved === false || evidenceSaved === false ? "已拍照，但裝置無法儲存，請下載照片。" : next.length === 2 ? "兩格皆已拍攝。依北向和格位對照考古盒。" : "已記錄一格，請尋找第二件線索。");
+    if (target && target.distance < 1.5) { setMessage("已拍一般照片。距離太近，請稍微後退。"); return; }
+    setMessage("已拍一般照片，不計入探方證據。請找船尾白色探方，對準有文物的格子，在約 1.5～12 公尺內拍照。");
   };
 
   useEffect(() => {
@@ -329,7 +338,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
         }
         setHud({depth:p.depth, heading, warning, pitch:Math.round(pitch/R), altitude:gap, hover, x:p.x, z:p.z});
         const aimTarget=aim.current;
-        setTargetText(aimTarget ? `${aimTarget.cell} · ${aimTarget.distance.toFixed(1)} m${aimTarget.distance<=9&&aimTarget.clue ? " · "+aimTarget.clue : ""}` : "");
+        setTargetText(aimTarget ? `${aimTarget.cell} · ${aimTarget.distance.toFixed(1)} m${isEvidenceDistance(aimTarget.distance) ? " · 可拍證據" : ""}` : "");
         setControllerStatus(pad ? `手把已連線${profile ? "｜已校正" : ""} · 前後 ${Math.round(thrust*100)}% · 升降 ${Math.round(dive*100)}%` : "尚未讀到手把");
         report = time;
       }
@@ -402,6 +411,19 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
           <small>探照燈 {light ? "開" : "關"} · 照片 {shots.length}／2</small>
         </aside>
       </div>
+      <section className="rov-evidence-tray" aria-label="探方照片確認">
+        <strong aria-live="polite">探方證據：{shots.length}／2 格</strong>
+        <div className="rov-zones">
+          {[0,1].map(i => {
+            const shot = shots[i];
+            return shot ? <a key={i} href={shot.png} download={`ROV-區域${zone+1}-${shot.cell}.${shot.png.startsWith("data:image/jpeg") ? "jpg" : "png"}`}><img src={shot.png} alt={shot.cell+" 探方拍攝紀錄"} />下載 {shot.cell} 照片</a>
+              : <p key={i}>證據 {i+1}：尚未拍攝</p>;
+          })}
+        </div>
+        <button type="button" disabled={mode !== "camera"} onClick={()=>photoAction.current()}>拍照（手把 A）</button>{" "}
+        {onComplete && <button type="button" className="primary" disabled={shots.length !== 2} onClick={()=>{audio.current?.event("complete");onComplete(String(zone+1));}}>確認兩張證據，前往調查題</button>}
+        <p role="status">{message || "開燈對準探方內兩格不同的文物拍照；一般航拍不會覆蓋探方證據。"}</p>
+      </section>
       <p>{controllerStatus}</p>
       <RovControllerGuide mode={bindings.mode} ping={bindings.ping} />
       {!audioRunning&&<button type="button" onClick={startAudio}>啟用 ROV 音效</button>}
@@ -426,12 +448,9 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
         hint===0?"下潛確認海床距離，開燈搜尋。把異常物件放進畫面，按 A 記錄。":
         `以目前位置向約 ${Math.round(goalBearing/(hint===1?sweep:sweep/2))*(hint===1?sweep:sweep/2)%360}° 搜尋${hint===2&&difficulty!=="expert"?`，下一個訊號約 ${Math.round(Math.hypot(goal.x-hud.x,goal.z-hud.z)/15)*15} m`:""}。`}</p>
       <button type="button" onClick={()=>setHint(Math.min(2,hint+1))}>下一個提示</button>{" "}
-      <button type="button" onClick={()=>{if(window.confirm("返回區域選擇？本次尚未下載的照片會清除。"))setZone(-1);}}>返回區域選擇</button>
-      <p role="status">{message || "從水下懸停位置出發，搜尋沉船與兩格文物線索。"}</p>
+      <button type="button" onClick={()=>{if(window.confirm("返回區域選擇？已儲存的探方證據可在重選同區域後繼續使用。"))setZone(-1);}}>返回區域選擇</button>
       <p>探方方位：北在上，左西右東。北排 A1・A2・A3，南排 B1・B2・B3。</p>
-      {latestPhoto && <figure className="rov-photo-preview"><img src={latestPhoto} alt="最近一次拍下的 ROV 水下影像" /><figcaption>最近一次拍照</figcaption><a href={latestPhoto} download="ROV-水下照片.png">下載這張照片</a></figure>}
-      <div className="rov-zones">{shots.map(s=><a key={s.cell} href={s.png} download={`ROV-區域${zone+1}-${s.cell}.png`}><img src={s.png} alt={s.cell+" 探方拍攝紀錄"} />下載 {s.cell} 照片</a>)}</div>
-      {shots.length===2&&onComplete&&<button type="button" className="primary" onClick={()=>{audio.current?.event("complete");onComplete(String(zone+1));}}>確認兩張證據，前往調查題</button>}
+      {latestPhoto && <figure className="rov-photo-preview"><img src={latestPhoto} alt="最近一次拍下的 ROV 水下影像" /><figcaption>最近一次快門預覽（不影響上方兩格證據）</figcaption><a href={latestPhoto} download="ROV-水下照片.png">下載這張照片</a></figure>}
     </>}
   </section>;
 }

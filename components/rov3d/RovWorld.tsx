@@ -242,7 +242,7 @@ export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:
         point.copy(sample).project(camera);
         if(point.z < -1 || point.z > 1)continue;
         const score=Math.hypot(point.x*480,point.y*260);
-        if(score>94||(best&&score>=best.score))continue;
+        if(score>124||(best&&score>=best.score))continue;
         raycaster.ray.origin.copy(camera.position);
         raycaster.ray.direction.copy(sample).sub(camera.position).normalize();
         const hit=raycaster.intersectObjects(map.children,true).find(hit=>!(hit.object instanceof T.Points));

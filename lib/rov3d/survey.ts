@@ -11,6 +11,16 @@ export const surveys = [
 ] as const;
 
 const normalize = (value = "") => value.normalize("NFKC").replace(/\s/g, "").replace(/台/g, "臺");
+export const isEvidenceDistance = (meters: number) => meters >= 1.5 && meters <= 12;
+
+export function evidencePhotos<T extends { zone: number; cell: string; png: string }>(index: number, photos: T[]) {
+  const matches: T[] = [];
+  for (const cellIndex of surveys[index]?.evidence ?? []) {
+    const photo = photos.find(item => item?.zone === index+1 && item.cell === surveyCells[cellIndex] && typeof item.png === "string");
+    if (photo) matches.push(photo);
+  }
+  return matches;
+}
 export function checkSurvey(zone: string, area: string, ship: string, cells: string[]) {
   const survey = /^[1-6]$/.test(zone) ? surveys[Number(zone)-1] : undefined;
   if (!survey) return { recorded: false, area: false, ship: false, cells: false };
