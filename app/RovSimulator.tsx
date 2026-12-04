@@ -1,6 +1,10 @@
 "use client";
 
 import { createRovWorld } from "../components/rov3d/RovWorld";
+import { SonarPanel, type SonarScan } from "../components/rov3d/SonarPanel";
+import { AudioManager, defaultMix, readMix } from "../lib/rov3d/AudioManager";
+import type { SonarRange } from "../lib/rov3d/sonar";
+import { regions } from "../lib/rov3d/regions";
 import { trailFor, wreckLayout } from "../lib/rov3d/exploration";
 import { createSchool } from "../lib/rov3d/fishSchool";
 
@@ -52,6 +56,50 @@ const calibrationSteps = ["左搖桿往右", "左搖桿往前"];
 
 export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (zone: string) => void; recordKey?: string }) {
   const [zone, setZone] = useState(-1);
+  const [mix,setMix]=useState(defaultMix);
+  const [mode,setMode]=useState<"camera"|"sonar">("camera");
+  const [range,setRange]=useState<SonarRange>(50);
+  const [scan,setScan]=useState<SonarScan|null>(null);
+  const [bindings,setBindings]=useState({mode:2,ping:3});
+  const audio=useRef<AudioManager|null>(null);
+  const worldRef=useRef<ReturnType<typeof createRovWorld>|null>(null);
+  const lastPing=useRef(-10000);
+  const previousSonarButtons=useRef({mode:false,ping:false});
+  const pingAction=useRef<()=>void>(()=>{});
+  const sonarBindings=useRef(bindings);
+  sonarBindings.current=bindings;
+  useEffect(()=>{
+    setMix(readMix());
+    return ()=>{audio.current?.dispose();audio.current=null;};
+  },[]);
+  function startAudio(){
+    if(!audio.current&&typeof AudioContext!=="undefined"){
+      try{audio.current=new AudioManager(readMix());}catch{/* Play remains available without audio. */}
+    }
+  }
+  function updateMix(next:typeof defaultMix){
+    setMix(next);
+    try{localStorage.setItem("rov-audio-v1",JSON.stringify(next));}catch{/* Session settings still apply. */}
+    startAudio();
+    audio.current?.apply(next);
+  }
+  pingAction.current=()=>{
+    if(!worldRef.current)return;
+    const now=performance.now();
+    if(now-lastPing.current<600)return;
+    lastPing.current=now;
+    const p=position.current;
+    audio.current?.event("ping");
+    const echoes=worldRef.current.ping(p,range);
+    const contacts=[...echoes].sort((a,b)=>a.distance-b.distance);
+    for(let i=0,prior=-20;i<contacts.length;i++){
+      const contact=contacts[i];
+      if(contact.distance-prior<12)continue;
+      audio.current?.event("echo",.10+contact.distance*.006,contact.strength);
+      prior=contact.distance;
+    }
+    setScan({echoes,range,heading:(Math.round(p.yaw*180/Math.PI)%360+360)%360,x:p.x,z:p.z,sequence:now});
+  };
   const [light, setLight] = useState(false);
   const [hud, setHud] = useState({ depth: 0, heading: 0, warning: "", pitch: 0, altitude: 0, hover: true, x: 0, z: 0 });
   const [cameraError,setCameraError]=useState("");
@@ -66,7 +114,8 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
   const surveyed=useRef(new Set<string>());
   const discover=useRef<()=>string>(()=>"");
   const discovered=useRef(0);
-  const mapSeed=seed+Math.max(0,zone)*37;
+  const region=regions[Math.max(0,zone)%regions.length];
+  const mapSeed=seed+region.seed-104+(zone===5?139:0);
   const layout=wreckLayout(mapSeed);
   const trail=trailFor(mapSeed,clueCount);
   const [message, setMessage] = useState("");
@@ -117,6 +166,8 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
   }
 
   function launch(index: number) {
+    startAudio();
+    setMode("camera");setScan(null);lastPing.current=-10000;
     surveyed.current.clear();
     discovered.current=0;
     setDiscovery(0);
@@ -141,6 +192,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
 
   photoAction.current = () => {
     if (!canvas.current) return;
+    audio.current?.event("photo");
     const source=canvas.current;
     const photo=document.createElement("canvas");
     photo.width=source.width;
@@ -174,7 +226,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
     const saved = save("航拍");
     if (!lamp.current) { setMessage("已拍照。請打開探照燈，再拍攝探方證據。"); return; }
     const discoveryMessage=discover.current();
-    if(discoveryMessage) { setMessage(discoveryMessage); return; }
+    if(discoveryMessage) { audio.current?.event("discovery");setMessage(discoveryMessage); return; }
     if(discovered.current<=clueCount){setMessage("已拍照。先依導航搜尋並拍下線索，再辨識沉船。");return;}
     if (!target || target.distance > 9) { setMessage("已拍照。探方太遠或未對準，請慢速靠近，把有文物的格子移到準星中央。"); return; }
     if (target.distance < 2) { setMessage("已拍照。距離太近，請後退並保留完整格位。"); return; }
@@ -191,13 +243,15 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
     const evidence = area[4];
     let world: ReturnType<typeof createRovWorld>;
     try {
-      world = createRovWorld(surface,mapSeed,evidence,clues[zone],undefined,clueCount);
+      world = createRovWorld(surface,mapSeed,evidence,clues[zone],undefined,clueCount,region);
+      worldRef.current=world;
     } catch {
       setCameraError("無法啟動 3D 畫面。請在支援 WebGL 2 的瀏覽器開啟，並確認已啟用硬體加速。");
       return;
     }
     const bed = world.floor;
-    const updateFish = createSchool((x,z,d)=>Math.min(world.clearance(x,z,d),world.floor(x,z)-d),world.layout);
+    const updateFish = createSchool((x,z,d)=>Math.min(world.clearance(x,z,d),world.floor(x,z)-d),world.layout,region.fish);
+    let sediment=0;
     discover.current=()=>{
       if(discovered.current>clueCount||!world.observe(discovered.current))return "";
       const found=world.trail[discovered.current];
@@ -212,6 +266,14 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
     let impactUntil = 0;
     let fishImpact = false;
     let contact = false;
+    let unsafe=false;
+    const keys=(event:KeyboardEvent)=>{
+      if(event.repeat||event.ctrlKey||event.altKey||event.metaKey||
+        (event.target instanceof HTMLElement && event.target.closest("input, select, textarea, [contenteditable]")))return;
+      if(event.code==="KeyM")setMode(value=>value==="camera"?"sonar":"camera");
+      if(event.code==="KeyP")pingAction.current();
+    };
+    window.addEventListener("keydown",keys);
     const shot = (time: number) => {
       const dt = Math.min(.045, (time - (last || time)) / 1000);
       last = time;
@@ -236,7 +298,8 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       const pitch = Math.max(-.18, Math.min(.38, .17 + (driving && !profile ? axis(2) : 0) * .22));
       const hover = !yaw && !thrust && !dive;
       p.yaw += Math.max(-1, Math.min(1, yaw)) * dt * 1.35;
-      const nx = p.x + Math.sin(p.yaw) * Math.max(-1, Math.min(1, thrust)) * dt * 4.6;
+      const nx = p.x + Math.sin(p.yaw) * Math.max(-1, Math.min(1, thrust)) * dt * 4.6
+        + Math.abs(thrust)*region.current*dt;
       const nz = p.z + Math.cos(p.yaw) * Math.max(-1, Math.min(1, thrust)) * dt * 4.6;
       const nd = Math.max(0, p.depth + Math.max(-1, Math.min(1, dive)) * dt * 2.8);
       const obstacles = world.clearance;
@@ -247,6 +310,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       const fishContact = fish.some(({position:f}) => Math.hypot(f.x-nx,f.z-nz,f.y-nd) < .68);
       const hit = floorContact || objectContact || fishContact;
       if (hit && !contact) {
+        audio.current?.event("impact");
         impactUntil = time + 850;
         fishImpact = fishContact;
         void pad?.vibrationActuator?.playEffect("dual-rumble", {
@@ -260,6 +324,9 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       const gap = bed(p.x,p.z)-p.depth;
       const warning = time < impactUntil ? fishImpact ? "碰到魚群！停止推進，等魚游開" : "碰撞！停止推進，後退或上浮" : gap < 2.7 ? "海床太近，請上浮" : clearance < 2.8 ? "靠近礁石或船體，請減速" : "";
       if (time - report > 100) {
+        audio.current?.motion(Math.min(1,Math.hypot(thrust,dive,yaw*.3)),region.current);
+        if(warning&&!unsafe&&!hit)audio.current?.event("warning");
+        unsafe=Boolean(warning);
         const cell=`${Math.floor(p.x/10)},${Math.floor(p.z/10)}`;
         if(p.depth>8&&!surveyed.current.has(cell)){
           surveyed.current.add(cell);setExplored([...surveyed.current]);
@@ -270,8 +337,14 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
         setControllerStatus(pad ? `手把已連線${profile ? "｜已校正" : ""} · 前後 ${Math.round(thrust*100)}% · 升降 ${Math.round(dive*100)}%` : "尚未讀到手把");
         report = time;
       }
-      aim.current=world.render(p,pitch,lamp.current,fish,time);
+      const churn=zone===2&&gap<2.5?Math.min(1,Math.abs(thrust)+Math.max(0,dive)):0;
+      sediment+=(churn-sediment)*(1-Math.exp(-dt*(churn>sediment?2:.48)));
+      aim.current=world.render(p,pitch,lamp.current,fish,time,sediment);
       const actions={photo:!!pad?.buttons[0]?.pressed,light:!!pad?.buttons[1]?.pressed};
+      const sonarButtons={mode:!!pad?.buttons[sonarBindings.current.mode]?.pressed,ping:!!pad?.buttons[sonarBindings.current.ping]?.pressed};
+      if(driving&&sonarButtons.mode&&!previousSonarButtons.current.mode)setMode(value=>value==="camera"?"sonar":"camera");
+      if(driving&&sonarButtons.ping&&!previousSonarButtons.current.ping)pingAction.current();
+      previousSonarButtons.current=sonarButtons;
       if(driving&&actions.photo&&!gamepadActions.current.photo)photoAction.current();
       if(driving&&actions.light&&!gamepadActions.current.light)toggleLight();
       gamepadActions.current=actions;
@@ -280,10 +353,13 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
     frame=requestAnimationFrame(shot);
     return ()=>{
       cancelAnimationFrame(frame);
+      window.removeEventListener("keydown",keys);
+      worldRef.current=null;
+      audio.current?.motion(0);
       discover.current=()=>"";
       world.dispose();
     };
-  }, [area,zone,mapSeed,clueCount]);
+  }, [area,zone,mapSeed,clueCount,region]);
 
   const goal=trail[discovery]??layout;
   const goalBearing=(Math.atan2(goal.x-hud.x,goal.z-hud.z)/R+360)%360;
@@ -299,19 +375,25 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
         <label>難度 <select value={difficulty} onChange={e=>setDifficulty(e.target.value)}><option value="guided">引導</option><option value="normal">標準</option><option value="expert">進階</option></select></label>
         <label><input type="checkbox" checked={fullMap} onChange={e=>setFullMap(e.target.checked)} /> 教師完整地圖</label>
       </div>}
-      <div className="rov-zones">{zones.map(([name],i)=><button type="button" key={name} onClick={()=>launch(i)}>區域 {i+1}｜{i===0 ? "東北角岩礁｜3D 教學場景" : name}</button>)}</div>
-      <p>東北角場景為教學模擬，文物判讀仍依各區原有的題組。</p>
+      <div className="rov-zones">{zones.map(([name],i)=><button type="button" key={name} onClick={()=>launch(i)}>區域 {i+1}｜{i<5?regions[i].name:"延伸題組｜東北角岩礁"}</button>)}</div>
+      <p>五種海域是教學模擬。六個原有船名判讀題組及照片紀錄維持原編號。</p>
     </> : <>
+      <nav className="rov-zones" aria-label="ROV 影像模式">
+        <button type="button" aria-pressed={mode==="camera"} onClick={()=>setMode("camera")}>水下影像 CAM 01</button>
+        <button type="button" aria-pressed={mode==="sonar"} onClick={()=>setMode("sonar")}>聲納搜尋 SONAR</button>
+      </nav>
       <div className={`rov-monitor rov-console ${hud.warning.startsWith("碰撞") ? "rov-impact" : ""}`}>
-        <div className="rov-camera">
+        <div className="rov-camera" style={{display:mode==="camera"?"block":"none"}}>
           <canvas ref={canvas} width={960} height={520} aria-label="ROV 即時水下影像" />
           <span className="rov-3d-reticle" aria-hidden="true">＋{targetText && <small>{targetText}</small>}</span>
           {cameraError && <p className="rov-warning" role="alert">{cameraError}</p>}
           <span className="rov-camera-label">水下影像 · CAM 01</span>
           {hud.warning && <strong className="rov-warning" role="alert">{hud.warning}</strong>}
         </div>
+        {mode==="sonar"&&<SonarPanel scan={scan} range={range} heading={hud.heading} x={hud.x} z={hud.z} onPing={()=>pingAction.current()} onRange={value=>{setRange(value);setScan(null);}} />}
         <aside className="rov-instruments" aria-label="航行儀表">
           <RovNavigation x={hud.x} z={hud.z} heading={hud.heading} explored={explored}
+            search={hint>0&&discovery<=clueCount&&difficulty!=="expert"?{bearing:Math.round(goalBearing/sweep)*sweep,width:sweep}:undefined}
             discoveries={fullMap?trail:trail.slice(0,discovery)} wreck={fullMap||discovery>clueCount?layout:undefined} />
           <dl><div><dt>水深</dt><dd>{hud.depth.toFixed(1)} m</dd></div><div><dt>距海床</dt><dd>{hud.altitude.toFixed(1)} m</dd></div></dl>
           <div className="rov-compass" aria-label={`方位 ${hud.heading} 度`}>
@@ -325,6 +407,20 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
         </aside>
       </div>
       <p>{controllerStatus}</p>
+      <details><summary>音效與聲納按鍵</summary>
+        <label><input type="checkbox" checked={mix.musicEnabled} onChange={e=>updateMix({...mix,musicEnabled:e.target.checked})}/> 背景音樂</label>{" "}
+        <label><input type="checkbox" checked={mix.muted} onChange={e=>updateMix({...mix,muted:e.target.checked})}/> 全部靜音</label>
+        <div className="rov-zones">{(["music","ambient","effects"] as const).map((key,index)=><label key={key}>
+          {["音樂音量","環境音量","操作音量"][index]} <input type="range" min="0" max="1" step=".05" value={mix[key]} onChange={e=>updateMix({...mix,[key]:Number(e.target.value)})}/>
+        </label>)}</div>
+        <p>鍵盤 M 切換模式，P 發射聲納。</p>
+        {(["mode","ping"] as const).map(key=><label key={key}>{key==="mode"?"切換模式":"發射聲納"}{" "}
+          <select value={bindings[key]} onChange={e=>{
+            const button=Number(e.target.value),other=key==="mode"?"ping":"mode";
+            setBindings({...bindings,[key]:button,[other]:button===bindings[other]?bindings[key]:bindings[other]});
+          }}>{[[2,"X"],[3,"Y"],[4,"LB"],[5,"RB"],[8,"檢視"],[9,"選單"]].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>{" "}
+        </label>)}
+      </details>
       <button type="button" onClick={calibrate}>{calibration ? "記錄這個方向" : "手把校正"}</button>
       {calibration ? <p role="status">請把「{calibrationSteps[calibration.bindings.length]}」推到底並保持，再用滑鼠點上方按鈕。</p> : <p>開始校正前，先放開兩支搖桿和扳機。</p>}
       <p>左搖桿航行與轉向，LT 下潛、RT 上浮。放開左搖桿和扳機即可定點懸停。A 拍照，B 開關燈。</p>
@@ -338,14 +434,14 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       <p>探方方位：北在上，左西右東。北排 A1・A2・A3，南排 B1・B2・B3。</p>
       {latestPhoto && <figure className="rov-photo-preview"><img src={latestPhoto} alt="最近一次拍下的 ROV 水下影像" /><figcaption>最近一次拍照</figcaption><a href={latestPhoto} download="ROV-水下照片.png">下載這張照片</a></figure>}
       <div className="rov-zones">{shots.map(s=><a key={s.cell} href={s.png} download={`ROV-區域${zone+1}-${s.cell}.png`}><img src={s.png} alt={s.cell+" 探方拍攝紀錄"} />下載 {s.cell} 照片</a>)}</div>
-      {shots.length===2&&onComplete&&<button type="button" className="primary" onClick={()=>onComplete(String(zone+1))}>確認兩張證據，回到船名檢核</button>}
+      {shots.length===2&&onComplete&&<button type="button" className="primary" onClick={()=>{audio.current?.event("complete");onComplete(String(zone+1));}}>確認兩張證據，回到船名檢核</button>}
     </>}
   </section>;
 }
 
-function RovNavigation({x,z,heading,explored,discoveries,wreck}: {
+function RovNavigation({x,z,heading,explored,discoveries,wreck,search}: {
   x:number;z:number;heading:number;explored:string[];
-  discoveries:{x:number;z:number;label:string}[];wreck?:{x:number;z:number};
+  discoveries:{x:number;z:number;label:string}[];wreck?:{x:number;z:number};search?:{bearing:number;width:number};
 }) {
   const px=(value:number)=>110+value*.88;
   const py=(value:number)=>110-value*.88;
@@ -358,6 +454,7 @@ function RovNavigation({x,z,heading,explored,discoveries,wreck}: {
         return <rect key={id} x={px(a*10)} y={py((b+1)*10)} width="8.8" height="8.8" fill="#377785" opacity=".8" />;
       })}
       <text x="110" y="16" textAnchor="middle" fill="#ddf6ff" fontSize="13">北 N</text>
+      {search&&<path d="M0 0 L-22 -32 Q0 -44 22 -32 Z" transform={`translate(${px(x)},${py(z)}) rotate(${search.bearing}) scale(${search.width/45},1)`} fill="#ffdc5240" stroke="#ffdc52" strokeDasharray="3 3"><title>提示方向，圖形長度不代表距離</title></path>}
       <circle cx="110" cy="110" r="3" fill="white"><title>投放點</title></circle>
       {discoveries.map((clue,i)=><circle key={clue.label} cx={px(clue.x)} cy={py(clue.z)} r="4" fill="#ffdc52"><title>{i+1}. {clue.label}</title></circle>)}
       {wreck && <rect x={px(wreck.x)-4} y={py(wreck.z)-4} width="8" height="8" fill="#ec9e6d"><title>沉船</title></rect>}

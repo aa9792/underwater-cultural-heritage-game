@@ -5,12 +5,15 @@ import { Raycaster, Vector3 } from "three";
 
 const hook = registerHooks({
   resolve(specifier, context, nextResolve) {
-    return nextResolve(["./terrainGenerator","./exploration"].includes(specifier) ? specifier+".ts" : specifier, context);
+    return nextResolve(["./terrainGenerator","./exploration","./regions"].includes(specifier) ? specifier+".ts" : specifier, context);
   },
 });
 const { generateScene } = await import("../lib/rov3d/sceneGenerator.ts");
 const { floorDepth } = await import("../lib/rov3d/terrainGenerator.ts");
 const { wreckLayout } = await import("../lib/rov3d/exploration.ts");
+const { regions } = await import("../lib/rov3d/regions.ts");
+const { scanSonar } = await import("../lib/rov3d/sonar.ts");
+const { createSchool } = await import("../lib/rov3d/fishSchool.ts");
 hook.deregister();
 
 test("covers the 200 m survey area with a continuous slope and six-cell stern grid", () => {
@@ -31,8 +34,9 @@ test("covers the 200 m survey area with a continuous slope and six-cell stern gr
 });
 
 test("both evidence cells are reachable by a camera ray from outside the wreck", () => {
-  for(let zone=0; zone<6; zone++) {
-    const {scene, cells}=generateScene(zone, [1, 4], ["線索一", "線索二"]);
+  for(const [zone,region] of regions.entries()) {
+    const {scene, cells,ground}=generateScene(region.seed, [1, 4], ["線索一", "線索二"],4,region);
+    assert.ok(ground.geometry.parameters.width>=200);
     scene.updateMatrixWorld(true);
     for(const cell of cells.filter(cell=>cell.clue)) {
       const origin=new Vector3(cell.x,-27.3,cell.z-6);
@@ -44,4 +48,22 @@ test("both evidence cells are reachable by a camera ray from outside the wreck",
       assert.ok(!hit||hit.distance>=distance-.32,`Zone ${zone}, ${cell.cell} is obstructed`);
     }
   }
+});
+
+test("sonar respects trace distance, scan limits, and attenuation",()=>{
+  const trace=angle=>angle<-.2?12:angle>.2?40:null;
+  const near=scanSonar(25,trace),far=scanSonar(50,trace);
+  assert.ok(near.length&&near.every(e=>e.distance===12));
+  assert.ok(far.some(e=>e.distance===40));
+  assert.ok(far.find(e=>e.distance===12).strength>far.find(e=>e.distance===40).strength);
+});
+
+test("fish cruise speed is time-based and schools start in distinct areas",()=>{
+  const school=createSchool(()=>50,{x:75,z:20});
+  const start=school(0,0);
+  assert.ok(start.some(f=>f.position.x<0));
+  const maxima=[0,0,0];
+  for(let i=0;i<3600;i++)for(const f of school(1/60,i*1000/60)) maxima[f.pod]=Math.max(maxima[f.pod],f.velocity.length());
+  assert.ok(maxima[1]>maxima[0]&&maxima[0]>maxima[2]);
+  assert.ok(maxima[1]<1.51);
 });

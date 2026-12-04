@@ -1,17 +1,19 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { generateScene } from "../../lib/rov3d/sceneGenerator";
+import { scanSonar, type SonarRange } from "../../lib/rov3d/sonar";
+import { regions, type Region } from "../../lib/rov3d/regions";
 
 export type Pose = { x:number; z:number; depth:number; yaw:number };
 export type Fish = { position:T.Vector3; size:number; yaw:number; phase:number };
 
-export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:readonly number[], clues:readonly string[], modelUrl?:string, clueCount=4) {
+export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:readonly number[], clues:readonly string[], modelUrl?:string, clueCount=4,region:Region=regions[0]) {
   const renderer=new T.WebGLRenderer({canvas, antialias:true, preserveDrawingBuffer:true, powerPreference:"high-performance"});
   renderer.setPixelRatio(1);
   renderer.setSize(960,520,false);
   renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.toneMapping=T.ACESFilmicToneMapping;
-  const {scene,cells,colliders,trail,layout,ground}=generateScene(zone,evidence,clues,clueCount);
+  const {scene,cells,colliders,trail,layout,ground}=generateScene(zone,evidence,clues,clueCount,region);
   const map=new T.Group();
   // Navigation coordinates increase northward. WebGL camera looks down -Z.
   for(const item of [...scene.children]) map.add(item);
@@ -79,7 +81,7 @@ export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:
   });
   let disposed=false;
   const background=new T.Color();
-  const shallow=new T.Color("#337384"),deep=new T.Color("#0b3440");
+  const shallow=new T.Color("#337384"),deep=new T.Color(region.water);
   function disposeObject(root:T.Object3D) {
     const seen=new Set<T.Material>();
     root.traverse(object=>{
@@ -102,7 +104,10 @@ export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:
       map.add(model);
     },undefined,()=>{ /* The built-in scene remains playable if an optional model fails. */ });
   }
-  return {
+  const sonarRay=new T.Raycaster();
+  const acousticPosition=new T.Vector3(), acousticHit=new T.Vector3();
+  const acousticSphere=new T.Sphere();
+  const world = {
     layout,trail,
     floor(x:number,z:number) {
       const divisions=176,size=248;
@@ -113,6 +118,30 @@ export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:
       const a=row*(divisions+1)+col,b=a+divisions+1;
       const h=-vertices.getY(a),r=-vertices.getY(a+1),d=-vertices.getY(b),dr=-vertices.getY(b+1);
       return u+v<=1?h+(r-h)*u+(d-h)*v:dr+(d-dr)*(1-u)+(r-dr)*(1-v);
+    },
+    ping(p:Pose,range:SonarRange) {
+      return scanSonar(range,angle=>{
+        const azimuth=p.yaw+angle;
+        const x=Math.sin(azimuth),z=Math.cos(azimuth);
+        const returns:number[]=[];
+        for(const slope of [-.05,.07,.23]){
+          sonarRay.ray.origin.set(p.x,-p.depth,-p.z);
+          sonarRay.ray.direction.set(x,-slope,-z).normalize();
+          sonarRay.far=range;
+          let distance=sonarRay.intersectObjects(solidMeshes,false)[0]?.distance??Infinity;
+          for(const rock of rockTests){
+            acousticPosition.set(rock.position.x,rock.position.y,-rock.position.z);
+            acousticSphere.set(acousticPosition,Math.max(rock.scale.x,rock.scale.y,rock.scale.z)*.85);
+            if(sonarRay.ray.intersectSphere(acousticSphere,acousticHit))
+              distance=Math.min(distance,sonarRay.ray.origin.distanceTo(acousticHit));
+          }
+          for(let m=1;m<Math.min(range,distance);m+=1.5){
+            if(p.depth+slope*m>=world.floor(p.x+x*m,p.z+z*m)){distance=m;break;}
+          }
+          if(distance<=range)returns.push(distance);
+        }
+        return returns;
+      });
     },
     blocks(from:Pose,x:number,z:number,depth:number) {
       const dx=x-from.x,dz=z-from.z,dy=from.depth-depth;
@@ -149,7 +178,7 @@ export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:
       }
       return nearest;
     },
-    render(p:Pose,pitch:number,lit:boolean,fish:Fish[],time:number) {
+    render(p:Pose,pitch:number,lit:boolean,fish:Fish[],time:number,sediment=0) {
       camera.position.set(p.x,-p.depth,-p.z);
       target.set(p.x+Math.sin(p.yaw)*10,-p.depth-Math.tan(pitch)*10,-p.z-Math.cos(p.yaw)*10);
       camera.lookAt(target);
@@ -160,6 +189,8 @@ export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:
       background.copy(shallow).lerp(deep,Math.min(1,p.depth/30));
       scene.background=background;
       (scene.fog as T.FogExp2).color.copy(background);
+      (scene.fog as T.FogExp2).density=region.fog+sediment*.025;
+      school.count=tails.count=fins.count=Math.min(region.fish,fish.length);
       fish.forEach((f,index)=>{
         dummy.position.set(f.position.x,-f.position.y,f.position.z);
         dummy.rotation.y=f.yaw;
@@ -201,4 +232,5 @@ export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:
       renderer.dispose();
     }
   };
+  return world;
 }

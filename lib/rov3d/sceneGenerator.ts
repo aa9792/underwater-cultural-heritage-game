@@ -1,25 +1,26 @@
 import * as T from "three";
 import { floorDepth, randomSequence, terrain } from "./terrainGenerator";
 import { trailFor, wreckLayout } from "./exploration";
+import { regions, type Region } from "./regions";
 
 export type SurveyCell = { cell: string; x: number; y: number; z: number; clue?: string };
 export const wreckCenter = { x: 0, z: 43 };
 export const gridNorth = { x: 0, z: 32 };
 
-export function generateScene(seed: number, evidence: readonly number[], clues: readonly string[], clueCount=4) {
+export function generateScene(seed: number, evidence: readonly number[], clues: readonly string[], clueCount=4,region:Region=regions[0]) {
   const scene = new T.Scene();
   scene.background = new T.Color("#0d4251");
-  scene.fog = new T.FogExp2("#0d4251",.023);
+  scene.fog = new T.FogExp2(region.water,region.fog);
   scene.add(new T.HemisphereLight("#9bd5d6","#2a3028",1.55));
   const sun = new T.DirectionalLight("#86c8ce",1.6);
   sun.position.set(-20,35,14);
-  const ground=terrain(seed);
+  const ground=terrain(seed,region);
   scene.add(sun,ground);
   const layout=wreckLayout(seed);
-  const localDepth=(x:number,z:number)=>floorDepth(x+layout.dx,z+layout.dz,seed);
+  const localDepth=(x:number,z:number)=>floorDepth(x+layout.dx,z+layout.dz,seed,region);
   const rng = randomSequence(49+seed);
   const colliders: T.Box3[] = [];
-  const steel = new T.MeshStandardMaterial({color:"#674332",metalness:.48,roughness:.84});
+  const steel = new T.MeshStandardMaterial({color:region.wood?"#715638":"#674332",metalness:region.wood?.04:.48,roughness:.84});
   const corrosion = new Uint8Array(64*64*4);
   for(let y=0;y<64;y++)for(let x=0;x<64;x++){
     const p=(y*64+x)*4;
@@ -63,8 +64,8 @@ export function generateScene(seed: number, evidence: readonly number[], clues: 
     if(solid) colliders.push(new T.Box3().setFromCenterAndSize(mesh.position,new T.Vector3(w,h,l)));
     return mesh;
   }
-  const base = -localDepth(0,43);
-  const halfBeam=(u:number)=>.13+3.7*Math.pow(Math.max(0,Math.sin(Math.PI*u)),.63);
+  const base = -localDepth(0,43)-region.burial;
+  const halfBeam=(u:number)=>.13+(region.wood?3.05:3.7)*Math.pow(Math.max(0,Math.sin(Math.PI*u)),region.wood?.84:.63);
   const deckHeight=(u:number)=>2.45+.65*Math.pow(Math.abs(u-.48)*2,2);
   const surface=(u:number,a:number)=>new T.Vector3(
     Math.sin(a)*halfBeam(u),base+deckHeight(u)-Math.cos(a)*(deckHeight(u)-.12),35+u*20);
@@ -76,7 +77,7 @@ export function generateScene(seed: number, evidence: readonly number[], clues: 
       const p=deck?new T.Vector3((v*2-1)*halfBeam(u),base+deckHeight(u)+.13*Math.sin(v*Math.PI),35+u*20):surface(u,(v-.5)*Math.PI);
       positions.push(...p.toArray());uv.push(u*13,v*4);
       if(i===longitudinal||j===transverse)continue;
-      const breach=u>.33&&u<.57&&(deck?v>.52:v>.75);
+      const breach=u>.33&&u<(region.wood?.67:.57)&&(deck?v>.52:v>.75);
       if(!breach){const n=i*stride+j;indices.push(n,n+stride,n+1,n+1,n+stride,n+stride+1);}
     }
     const geometry=new T.BufferGeometry();
@@ -130,8 +131,8 @@ export function generateScene(seed: number, evidence: readonly number[], clues: 
   scene.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(anchor),18,.10,7,false),rust));
   const eye=new T.Mesh(new T.TorusGeometry(.23,.055,7,16).rotateX(Math.PI/2),rust);
   eye.position.copy(anchor[0]);scene.add(eye);
-  const stoneGeometry=new T.IcosahedronGeometry(1,1);
-  const rockMaterial=new T.MeshStandardMaterial({color:"#5f665d",roughness:.93});
+  const stoneGeometry=region.rockHeight>1.2?new T.CylinderGeometry(.76,1,1.75,6):new T.IcosahedronGeometry(1,1);
+  const rockMaterial=new T.MeshStandardMaterial({color:region.rock,roughness:.93});
   const stones=new T.InstancedMesh(stoneGeometry,rockMaterial,1020);
   const dummy=new T.Object3D();
   for(let i=0;i<1020;i++) {
@@ -140,7 +141,7 @@ export function generateScene(seed: number, evidence: readonly number[], clues: 
     const size=i<145?.65+rng()*3.8:.045+rng()*.42;
     const y=-localDepth(x,z)+size*.24;
     dummy.position.set(x,y,z);
-    dummy.scale.set(size,size*.68,size*.84);
+    dummy.scale.set(size,size*region.rockHeight,size*.84);
     dummy.rotation.set(.4,rng()*6,.45);
     dummy.updateMatrix();
     stones.setMatrixAt(i,dummy.matrix);
@@ -228,7 +229,7 @@ export function generateScene(seed: number, evidence: readonly number[], clues: 
   colliders.forEach(box=>box.translate(shift));
   cells.forEach(cell=>{cell.x+=layout.dx;cell.z+=layout.dz;});
   const trail=trailFor(seed,clueCount).map((item,index)=>{
-    const y=-floorDepth(item.x,item.z,seed)+.24;
+    const y=-floorDepth(item.x,item.z,seed,region)+.24;
     const shape=index===2 ? new T.TorusGeometry(.56,.13,7,18).rotateX(Math.PI/2)
       : index===1 ? new T.CylinderGeometry(.15,.23,2.2,7).rotateZ(Math.PI/2)
       : new T.IcosahedronGeometry(.48+index*.25,0).scale(1,.46,1.5);

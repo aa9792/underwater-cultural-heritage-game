@@ -1,5 +1,9 @@
 # vinext-starter
 
+## ROV V2.3 音效來源
+
+`lib/rov3d/AudioManager.ts` 以 Web Audio API 原創合成循環電子氛圍、水流、馬達、聲納、碰撞、警示、拍照、發現與完成提示。此功能沒有採樣第三方錄音或曲目，也沒有額外的素材授權、署名或下載依賴。音效程式隨本專案提供。
+
 A clean full-stack starter running on
 [vinext](https://github.com/cloudflare/vinext), with optional Cloudflare D1 and
 Drizzle support.
