@@ -2,8 +2,10 @@ import { env } from "cloudflare:workers";
 import { getDb } from "../../../db";
 import { groupProgress } from "../../../db/schema";
 
-const allowedGroups = new Set(["藍組", "黃組", "紅組", "綠組"]);
-const allowedTasks = new Set(["image", "heritage", "tools", "rov", "morse", "artifact"]);
+import { groupNames, taskCycle } from "../../../lib/groupRoutes";
+
+const allowedGroups = new Set<string>(groupNames);
+const allowedTasks = new Set<string>(taskCycle);
 
 const parseCompleted = (value: string) => {
   try {

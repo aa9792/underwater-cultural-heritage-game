@@ -13,6 +13,8 @@ const groupCodeMap: Record<string, string> = {
   黃組: "YEL",
   紅組: "RED",
   綠組: "GRN",
+  橙組: "ORG",
+  紫組: "PUR",
 };
 
 /**

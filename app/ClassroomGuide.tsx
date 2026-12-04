@@ -17,7 +17,7 @@ export function ClassroomGuide({ missionLink }: { missionLink: React.ReactNode }
       </ol>
     </section>
     <section>
-      <h2>課中實作｜四站操作與網頁任務</h2>
+      <h2>課中實作｜六站操作與網頁任務</h2>
       <p>沉船、船上物件及其遺址都可能提供水下文化資產的線索。考古紀錄會保留物件的位置、朝向，以及它和周圍物件的相對關係。</p>
       <ul>
         <li><strong>ROV 海底定位。</strong>選擇探索區域，三人分任操作、觀察與紀錄。從水面下潛，拍攝兩格文物線索，完成船名與安全檢核。依照片的北向和格位對照考古盒，可在盒口標示北排 A1–A3、南排 B1–B3，依當組的兩個座標布置模型。</li>
@@ -25,7 +25,7 @@ export function ClassroomGuide({ missionLink }: { missionLink: React.ReactNode }
         <li><strong>大清電報局解密。</strong>用網頁的摩斯表分工查碼、抄寫和複核，再輸入答案。</li>
         <li><strong>影像偵察與時間膠囊。</strong>先放大網頁影像找證據，再讀蘇布倫號故事，從文章找線索回答選擇題。</li>
       </ul>
-      <p>同站的兩關可按「前往下一關」繼續。跨站時等教師口令，依任務簡報的色組輪轉表移動。</p>
+      <p>每輪完成一關。考古工具箱、文物鑑識、影像偵察、時間膠囊各有一站；各站均可獨立開始。若本組尚未取得 ROV 照片，沙盒站可先用教師提供的示範探方照片。跨站時等教師口令，依色組輪轉表移動。</p>
       <SandBoxGuide />
       {missionLink}
     </section>
@@ -45,11 +45,11 @@ export function CourseSchedule() {
   return (
     <section className="task-content classroom-guide">
       <h2>三小時課程流程</h2>
-      <p>12 位高中生，4 組，每組 3 人。以下時間以開課起算。</p>
+      <p>最多 6 組，每組建議 3 人。每組完成 6 關。以下時間以開課起算。</p>
       <ul>
         <li><strong>0–20 分鐘｜開場。</strong>投影 A-01，區分觀察與推論。示範原地記錄與 ROV 操作，再請各組到網頁登記。</li>
-        <li><strong>20–120 分鐘｜四輪分站。</strong>第 20、45、70、100 分鐘開始各輪，每輪操作 20 分鐘。中間安排換站，第三輪後休息。一次只有一組操作 ROV。</li>
-        <li><strong>120–140 分鐘｜補做。</strong>查看小組紀錄板，補齊六枚碎片。</li>
+        <li><strong>20–125 分鐘｜六輪分站。</strong>第 20、37、54、74、91、108 分鐘開站；每輪操作 15 分鐘，預留換站時間，第三輪後休息。依教師口令換站，一次只有一組操作實體 ROV。</li>
+        <li><strong>125–140 分鐘｜補做。</strong>查看小組紀錄板，補齊六枚碎片。</li>
         <li><strong>140–165 分鐘｜結案。</strong>在網頁判讀沉船、列出證據、寫下守護承諾，通過後下載證書。</li>
         <li><strong>165–180 分鐘｜分享。</strong>各組說明最有說服力的證據，並清點教具。</li>
       </ul>

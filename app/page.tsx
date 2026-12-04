@@ -5,6 +5,7 @@ import CertificateStudio from "./CertificateStudio";
 import RovSimulator, { RovPhotoRecord } from "./RovSimulator";
 import { ClassroomGuide, SandBoxGuide } from "./ClassroomGuide";
 import { playSuccessChime, playVictoryFanfare, playMorseSequence } from "./audio";
+import { groupNames, groupTaskSequences, taskCycle } from "../lib/groupRoutes";
 
 type Answers = Record<string, string>;
 const tasks = [
@@ -24,41 +25,13 @@ const tabs = [
   { id: "final", label: "最終檔案", short: "結案" },
 ];
 
-const rotationStations: Record<string, string[]> = {
-  藍組: ["rov", "artifact", "morse", "image"],
-  黃組: ["image", "rov", "artifact", "morse"],
-  紅組: ["morse", "image", "rov", "artifact"],
-  綠組: ["artifact", "morse", "image", "rov"],
-};
-
 const stationNames: Record<string, string> = {
   rov: "ROV海底定位",
-  image: "影像偵察＋文化資產",
-  artifact: "考古工具＋文物鑑識",
+  image: "影像偵察",
+  heritage: "時間膠囊",
+  tools: "考古工具箱",
+  artifact: "文物鑑識",
   morse: "大清電報解密",
-};
-
-const stationTaskOrder: Record<string, string[]> = {
-  rov: ["rov"],
-  image: ["image", "heritage"],
-  artifact: ["tools", "artifact"],
-  morse: ["morse"],
-};
-
-const groupTaskSequences: Record<string, string[]> = {
-  藍組: ["rov", "tools", "artifact", "morse", "image", "heritage"],
-  黃組: ["image", "heritage", "rov", "tools", "artifact", "morse"],
-  紅組: ["morse", "image", "heritage", "rov", "tools", "artifact"],
-  綠組: ["tools", "artifact", "morse", "image", "heritage", "rov"],
-};
-
-const taskStation: Record<string, string> = {
-  rov: "rov",
-  image: "image",
-  heritage: "image",
-  tools: "artifact",
-  artifact: "artifact",
-  morse: "morse",
 };
 
 const shipCards = [
@@ -420,7 +393,7 @@ export default function Home() {
         if (data.ownGroup) {
           setClaimedGroup(data.ownGroup);
           setAnswers(current => current.teamGroup === data.ownGroup ? current :
-            { ...current, teamGroup: data.ownGroup!, currentRound: "1" });
+            { ...current, teamGroup: data.ownGroup! });
         }
         setSessionNumber(remoteSession);
       } catch { /* retain local work until the connection returns */ }
@@ -497,7 +470,7 @@ export default function Home() {
       }
       const previous = answers.teamGroup;
       if (previous && previous !== group) setCompleted([]);
-      setAnswers(current => ({ ...(previous && previous !== group ? {} : current), teamGroup: group, currentRound: "1" }));
+      setAnswers(current => ({ ...(previous && previous !== group ? {} : current), teamGroup: group }));
       setClaimedGroup(group);
       setMessage("");
     } catch {
@@ -555,11 +528,8 @@ export default function Home() {
     Boolean(selectedGroup) && (completed.includes(taskId) || taskId === currentRouteTask);
   const activeTaskLocked = Boolean(currentTask && !isTaskUnlocked(currentTask.id));
   const finalLocked = active === "final" && completed.length < tasks.length;
-  const selectedRound = Number(answers.currentRound ?? "0");
-  const currentStation =
-    selectedGroup && selectedRound
-      ? rotationStations[selectedGroup]?.[selectedRound - 1]
-      : "";
+  const selectedRound = selectedSequence.indexOf(currentRouteTask) + 1;
+  const currentStation = currentRouteTask;
   const rovAllowed = currentStation === "rov";
   const rovDrawNumber = normalizeDrawNumber(answers.rovDrawNumber);
   const rovExpectedShip = rovShipByDraw[rovDrawNumber] ?? "";
@@ -592,17 +562,15 @@ export default function Home() {
     const position = sequence.indexOf(currentTask.id);
     if (position === -1) {
       const target = sequence[0];
-      return target ? { target, round: 1, label: `前往${selectedGroup}第一關` } : null;
+      return target ? { target, label: `前往${selectedGroup}第一關` } : null;
     }
     if (position === sequence.length - 1) {
-      return { target: "final", round: 4, label: "六關完成，前往最終檔案" };
+      return { target: "final", label: "六關完成，前往最終檔案" };
     }
     const target = sequence[position + 1];
     const targetName = tasks.find((task) => task.id === target)?.label ?? "下一關";
-    const nextStation = taskStation[target];
-    const nextRound = rotationStations[selectedGroup]?.indexOf(nextStation) + 1 || selectedRound;
-    return { target, round: nextRound, label: `前往下一關：${targetName}` };
-  }, [currentTask, selectedGroup, selectedRound]);
+    return { target, label: `前往下一關：${targetName}` };
+  }, [currentTask, selectedGroup]);
 
   const validation = useMemo<Record<string, { ok: boolean; hint: string }>>(
     () => ({
@@ -692,7 +660,6 @@ export default function Home() {
 
   const goToNextStep = () => {
     if (!nextStep) return;
-    if (nextStep.round !== selectedRound) update("currentRound", String(nextStep.round));
     navigate(nextStep.target);
   };
 
@@ -701,10 +668,7 @@ export default function Home() {
       window.alert("請先在左側選擇小組色別。");
       return;
     }
-    const target = groupTaskSequences[selectedGroup]?.[0];
-    if (!target) return;
-    update("currentRound", "1");
-    navigate(target);
+    navigate(currentRouteTask || "final");
   };
 
   const downloadPage = (taskId: string) => {
@@ -862,7 +826,7 @@ export default function Home() {
             <span>小組色別</span>
             <select value={selectedGroup} disabled={claiming || sessionNumber === null || Boolean(selectedGroup)} onChange={(e) => void selectGroup(e.target.value)}>
               <option value="">請選擇組別</option>
-              {["藍組", "黃組", "紅組", "綠組"].map(group => {
+              {groupNames.map(group => {
                 const taken = group !== selectedGroup && occupiedGroups.includes(group);
                 return <option key={group} value={group} disabled={taken}>{group}{taken ? "（已登記）" : ""}</option>;
               })}
@@ -873,9 +837,8 @@ export default function Home() {
           <Field label="三位成員" value={answers.members ?? ""} onChange={(v) => update("members", v)} placeholder="以頓號分隔姓名" />
           <div className={`rotation-now ${rovAllowed ? "rov-turn" : ""}`}>
             <small>本輪指定任務</small>
-            <strong>{currentStation ? stationNames[currentStation] : "請先選擇組別"}</strong>
-            {currentStation && currentStation !== "rov" ? <span>ROV目前由其他組操作</span> : null}
-            {rovAllowed ? <span>本輪只有你們小組可進行ROV</span> : null}
+            <strong>{currentStation ? `第 ${selectedRound} 輪｜${stationNames[currentStation]}` : selectedGroup ? "六關已完成" : "請先選擇組別"}</strong>
+            {rovAllowed ? <span>已到 ROV 關卡，請等教師通知再操作實體設備。</span> : null}
           </div>
           <button className="record-board-button" disabled={!selectedGroup} onClick={() => navigate("record")}>
             <span>自動紀錄</span>
@@ -932,7 +895,7 @@ export default function Home() {
               <div className="hero">
                 <img src="/underwater-heritage.png" alt="ROV與水下考古人員調查沉船遺址" />
                 <div className="hero-overlay">
-                  <span className="kicker">12位學生 · 4組調查隊 · 6項任務</span>
+                  <span className="kicker">最多 6 組調查隊 · 每組 6 項任務</span>
                   <h1>沉沒的時間膠囊<br />等待你們解密</h1>
                   <p>運用影像、ROV、摩斯電報與文物證據，重建臺灣海域的沉船檔案。</p>
                 </div>
@@ -969,12 +932,12 @@ export default function Home() {
                   </article>
                   <article className="demo-card demo-rov">
                     <span>02</span><h3>一次一組操作 ROV</h3>
-                    <p>四組依固定路線輪轉，抽籤後觀察遺物線索，配對正確沉船才能過關。</p>
+                    <p>六組依固定路線輪轉，抽籤後觀察遺物線索，配對正確沉船才能過關。</p>
                     <img src="/underwater-exploration.png" alt="ROV沉船定位任務地圖縮圖" />
                   </article>
                   <article className="demo-card demo-live">
                     <span>03</span><h3>教師即時掌握進度</h3>
-                    <p>另一台電腦可查看四組隊名、成員、目前關卡與完成數，並開啟新活動場次。</p>
+                    <p>另一台電腦可查看六組隊名、成員、目前關卡與完成數，並開啟新活動場次。</p>
                     <a href="/teacher">開啟教師專用頁面</a>
                   </article>
                   <article className="demo-card demo-certificate">
@@ -985,21 +948,21 @@ export default function Home() {
                 </div>
               </section>
               <div className="rotation-table-wrap">
-                <p className="eyebrow">四組輪轉表｜每輪操作 20 分鐘</p>
+                <p className="eyebrow">六組輪轉表｜每輪一關</p>
                 <h2>一次只有一組進行ROV</h2>
-                <div className="rotation-table" role="table" aria-label="四組任務輪轉表">
-                  <div className="table-head">組別</div><div className="table-head">第1輪</div><div className="table-head">第2輪</div><div className="table-head">第3輪</div><div className="table-head">第4輪</div>
-                  {Object.entries(rotationStations).map(([group, stations]) => (
+                <div className="rotation-table" role="table" aria-label="六組任務輪轉表">
+                  <div className="table-head">組別</div>{taskCycle.map((task, i) => <div className="table-head" key={task}>第 {i + 1} 輪</div>)}
+                  {Object.entries(groupTaskSequences).map(([group, stations]) => (
                     <div className="table-row" key={group}>
                       <b>{group}</b>
                       {stations.map((station, index) => <span key={`${group}-${index}`} className={station === "rov" ? "rov-cell" : ""}>{stationNames[station]}</span>)}
                     </div>
                   ))}
                 </div>
-                <p className="rotation-note">影像＋文化資產站完成影像偵察與時間膠囊。工具＋文物站先做工具箱，再做文物鑑識。跨站請等教師口令。</p>
+                <p className="rotation-note">每組從不同關卡出發，六關各做一次。實體換站請等教師口令，提早完成可整理本輪紀錄。</p>
               </div>
               <button className="primary large" onClick={startGroupRoute}>
-                {selectedGroup ? `開始${selectedGroup}第一關` : "選擇組別後開始任務"} <span>→</span>
+                {selectedGroup ? currentRouteTask ? `前往${selectedGroup}第 ${selectedRound} 關` : "前往最終檔案" : "選擇組別後開始任務"} <span>→</span>
               </button>
             </>
           )}
@@ -1180,7 +1143,7 @@ export default function Home() {
               <div>
                 <p className="eyebrow">ROV航道管制</p>
                 <h1>本輪尚未輪到你們</h1>
-                <p>{selectedGroup && selectedRound ? `${selectedGroup}第${selectedRound}輪的指定任務是「${stationNames[currentStation]}」。` : "請先在左側選擇小組色別與目前輪次。"}</p>
+                <p>{selectedGroup && selectedRound ? `${selectedGroup}第${selectedRound}輪的指定任務是「${stationNames[currentStation]}」。` : "請先在左側選擇小組色別。"}</p>
                 <p>為避免池邊擁擠，每一輪只開放一組三位學生操作ROV。</p>
                 {currentStation ? <button className="primary" onClick={() => navigate(currentStation)}>前往本輪指定任務</button> : null}
               </div>
@@ -1188,7 +1151,7 @@ export default function Home() {
           )}
 
           {active === "rov" && !activeTaskLocked && (rovAllowed || completed.includes("rov")) && (
-            <TaskLayout number={missionNumber("rov", "04")} title="ROV海底定位" subtitle="選擇海域，從水面下潛並記錄探方">
+            <TaskLayout number={missionNumber("rov", "04")} title="ROV海底定位" subtitle="操控 ROV 探索海域並記錄探方">
               <div className="role-strip"><span>操作員</span><i>→</i><span>影像觀測員</span><i>→</i><span>安全紀錄員</span></div>
               <RovSimulator key={selectedGroup + ":" + sessionNumber} recordKey={rovRecordKey} onComplete={(number) => {
                 update("rovDrawNumber", number);

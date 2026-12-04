@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ClassroomGuide, CourseSchedule } from "../ClassroomGuide";
 import RovSimulator from "../RovSimulator";
+import { groupNames, groupRoutes, groupTaskSequences } from "../../lib/groupRoutes";
 
 type GroupProgress = {
   group: string;
@@ -10,13 +11,6 @@ type GroupProgress = {
   members: string;
   completed: string[];
   updatedAt: string;
-};
-
-const groupTaskSequences: Record<string, string[]> = {
-  藍組: ["rov", "tools", "artifact", "morse", "image", "heritage"],
-  黃組: ["image", "heritage", "rov", "tools", "artifact", "morse"],
-  紅組: ["morse", "image", "heritage", "rov", "tools", "artifact"],
-  綠組: ["tools", "artifact", "morse", "image", "heritage", "rov"],
 };
 
 const taskNames: Record<string, string> = {
@@ -99,7 +93,7 @@ export default function TeacherPage() {
   };
 
   const startNewSession = async () => {
-    if (!window.confirm("確定要開始新場次嗎？四組的隊名、成員與過關紀錄都會清除，學生裝置將自動重新開始。")) return;
+    if (!window.confirm("確定要開始新場次嗎？六組的隊名、成員與過關紀錄都會清除，學生裝置將自動重新開始。")) return;
     setStartingSession(true);
     setError("");
     try {
@@ -121,7 +115,7 @@ export default function TeacherPage() {
         <form onSubmit={login}>
           <span>TEACHER ACCESS ONLY</span>
           <h1>教師即時總覽</h1>
-          <p>此頁面只提供教師查看四組即時進度。</p>
+          <p>此頁面只提供教師查看六組即時進度。</p>
           <label>
             <b>教師密碼</b>
             <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" autoFocus />
@@ -134,7 +128,6 @@ export default function TeacherPage() {
     );
   }
 
-  const groupNames = ["藍組", "黃組", "紅組", "綠組"];
   return (
     <main className={`teacher-dashboard teacher-page${teacherView === "rov" ? " teacher-rov-view" : ""}`}>
       <header>
@@ -174,11 +167,7 @@ export default function TeacherPage() {
           const completedTasks = progress?.completed ?? [];
           const sequence = groupTaskSequences[groupName];
           const currentTaskId = sequence.find((taskId) => !completedTasks.includes(taskId));
-          const groupColorClass =
-            groupName === "藍組" ? "group-blue" :
-            groupName === "黃組" ? "group-yellow" :
-            groupName === "紅組" ? "group-red" :
-            "group-green";
+          const groupColorClass = `group-${groupRoutes[groupName].color}`;
           return (
             <section key={groupName} className={groupColorClass}>
               <div className="teacher-group-head">

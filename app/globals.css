@@ -325,12 +325,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .large { margin: 0 0 55px clamp(25px, 6vw, 72px); }
 .rotation-table-wrap { margin: 10px clamp(25px, 6vw, 72px) 45px; padding: 30px; border-radius: 18px; background: #edf5f2; border: 1px solid var(--line); }
 .rotation-table-wrap h2 { margin: 4px 0 22px; }
-.rotation-table { display: grid; grid-template-columns: 90px repeat(4, minmax(130px, 1fr)); border: 1px solid #bcd1cd; border-radius: 12px; overflow-x: auto; background: white; }
-.rotation-table .table-head { padding: 11px 10px; background: var(--deep); color: white; font-size: 12px; font-weight: 800; text-align: center; min-width: 130px; }
-.rotation-table .table-head:first-child { min-width: 90px; }
+.rotation-table { display: grid; grid-template-columns: 64px repeat(6, minmax(92px, 1fr)); border: 1px solid #bcd1cd; border-radius: 12px; overflow-x: auto; background: white; }
+.rotation-table .table-head { padding: 11px 10px; background: var(--deep); color: white; font-size: 12px; font-weight: 800; text-align: center; }
 .table-row { display: contents; }
-.table-row b, .table-row span { padding: 13px 10px; border-top: 1px solid #d7e4e1; border-right: 1px solid #d7e4e1; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 12px; line-height: 1.45; min-width: 130px; }
-.table-row b { min-width: 90px; color: var(--teal); background: #f5faf7; }
+.table-row b, .table-row span { padding: 13px 8px; border-top: 1px solid #d7e4e1; border-right: 1px solid #d7e4e1; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 12px; line-height: 1.45; }
+.table-row b { color: var(--teal); background: #f5faf7; }
 .table-row .rov-cell { background: var(--lime); color: #315a42; font-weight: 900; }
 .rotation-note { margin: 16px 0 0; color: #617579; font-size: 13px; line-height: 1.7; }
 
@@ -731,6 +730,20 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   background: linear-gradient(145deg, #f8fff9, #e3f5e7);
   box-shadow: inset 0 6px 0 #58a56a;
 }
+.teacher-groups > section.group-orange {
+  border: 2px solid #d07a28;
+  background: linear-gradient(145deg, #fffbf5, #ffe8cd);
+  box-shadow: inset 0 6px 0 #d07a28;
+}
+.teacher-groups > section.group-purple {
+  border: 2px solid #8754b8;
+  background: linear-gradient(145deg, #fcf8ff, #f0e3fa);
+  box-shadow: inset 0 6px 0 #8754b8;
+}
+.teacher-groups > section.group-orange .teacher-group-head div span,
+.teacher-groups > section.group-orange .teacher-group-head > b { color: #8a420a; }
+.teacher-groups > section.group-purple .teacher-group-head div span,
+.teacher-groups > section.group-purple .teacher-group-head > b { color: #693896; }
 .teacher-groups > section.group-blue .teacher-group-head div span,
 .teacher-groups > section.group-blue .teacher-group-head > b { color: #155ea9; }
 .teacher-groups > section.group-yellow .teacher-group-head div span,
