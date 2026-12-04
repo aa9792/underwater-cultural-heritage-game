@@ -39,8 +39,8 @@ export async function GET(request: Request) {
     const db = getDb();
     const rows = await db.select().from(groupProgress);
     return Response.json({
-      groups: rows.map(({ group, teamName, members, completed, updatedAt }) => ({
-        group, teamName, members, updatedAt, completed: parseCompleted(completed),
+      groups: rows.map(({ group, teamName, members, completed, updatedAt, rovEvidence }) => ({
+        group, teamName, members, updatedAt, completed: parseCompleted(completed), rovEvidenceSent: Boolean(rovEvidence),
       })),
     });
   } catch (error) {

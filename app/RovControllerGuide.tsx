@@ -28,6 +28,7 @@ export default function RovControllerGuide({ mode, ping }: { mode: number; ping:
         <div><dt>A／B</dt><dd>拍照／開關探照燈</dd></div>
         <div><dt>{labels[mode]}／鍵盤 M</dt><dd>切換水下影像與聲納</dd></div>
         <div><dt>{labels[ping]}／鍵盤 P</dt><dd>發射聲納</dd></div>
+        <div><dt>按下右搖桿／F</dt><dd>切換巡航與精細操作</dd></div>
       </dl>
       <small>預設 X 切換、Y 發射；可在「音效與聲納按鍵」改鍵。未指定的按鈕不必使用。</small>
     </figcaption>

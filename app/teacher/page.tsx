@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ClassroomGuide, CourseSchedule } from "../ClassroomGuide";
 import RovSimulator from "../RovSimulator";
+import type { RovEvidence } from "../../lib/rov3d/handoff";
 import { groupNames, groupRoutes, groupTaskSequences } from "../../lib/groupRoutes";
 
 type GroupProgress = {
@@ -11,6 +12,7 @@ type GroupProgress = {
   members: string;
   completed: string[];
   updatedAt: string;
+  rovEvidenceSent?: boolean;
 };
 
 const taskNames: Record<string, string> = {
@@ -31,6 +33,29 @@ export default function TeacherPage() {
   const [teacherView, setTeacherView] = useState<"progress" | "classroom" | "schedule" | "rov">("progress");
   const [sessionNumber, setSessionNumber] = useState(1);
   const [startingSession, setStartingSession] = useState(false);
+  const [rovGroup, setRovGroup] = useState("");
+  const [rovSending, setRovSending] = useState(false);
+  const [rovFeedback, setRovFeedback] = useState("");
+  const [rovDelivered, setRovDelivered] = useState("");
+
+  async function sendEvidence(evidence: RovEvidence) {
+    if (!rovGroup || rovSending || !window.confirm(`確定將這兩張證據送給第 ${sessionNumber} 場的${rovGroup}？`)) return;
+    setRovSending(true);
+    setRovFeedback("");
+    try {
+      const response = await fetch("/api/rov-evidence/", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ group: rovGroup, session: sessionNumber, evidence }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "送出失敗。");
+      setRovDelivered(`${sessionNumber}:${rovGroup}`);
+      setRovFeedback(`已送達${rovGroup}。請學生回自己的平板作答。`);
+      void loadProgress();
+    } catch (error) {
+      setRovFeedback(error instanceof Error ? error.message : "傳送失敗，請重試。");
+    } finally { setRovSending(false); }
+  }
 
   const loadProgress = async () => {
     setLoading(true);
@@ -159,7 +184,27 @@ export default function TeacherPage() {
         }}>ROV 模擬</button>
       </nav>
       {error ? <div className="teacher-error">{error}</div> : null}
-      {teacherView === "rov" ? <RovSimulator /> : teacherView === "schedule" ? <CourseSchedule /> : teacherView === "classroom" ? (
+      {teacherView === "rov" ? <>
+        <div className="teacher-rov-handoff">
+          <label>第 {sessionNumber} 場｜證據接收組別{" "}
+            <select value={rovGroup} disabled={rovSending} onChange={event=>{
+              if (rovGroup && !window.confirm("更換組別會開始新的航行，確定更換？")) return;
+              setRovGroup(event.target.value);
+              setRovFeedback("");
+            }}>
+              <option value="">示範模式（不送照片）</option>
+              {groupNames.map(name=>{
+                const group=groups.find(group=>group.group===name);
+                return <option key={name} value={name} disabled={!group && name!==rovGroup}>{name}{!group?"（未登記）":group.rovEvidenceSent?"（已送達）":group.teamName?`｜${group.teamName}`:""}</option>;
+              })}
+            </select>
+          </label>
+          <small>先選小組，再操作並拍攝船名與文物。</small>
+        </div>
+        <RovSimulator key={`${sessionNumber}:${rovGroup}`} recipient={rovGroup} sending={rovSending} deliveryStatus={rovFeedback}
+          delivered={rovDelivered===`${sessionNumber}:${rovGroup}`||groups.some(group=>group.group===rovGroup&&group.rovEvidenceSent)}
+          onComplete={rovGroup ? evidence=>void sendEvidence(evidence) : undefined} />
+      </> : teacherView === "schedule" ? <CourseSchedule /> : teacherView === "classroom" ? (
         <ClassroomGuide missionLink={<a className="primary inline-link" href="/#briefing" target="_blank" rel="noreferrer">另開學生任務簡報</a>} />
       ) : <div className="teacher-groups">
         {groupNames.map((groupName) => {

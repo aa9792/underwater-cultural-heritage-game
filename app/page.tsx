@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import CertificateStudio from "./CertificateStudio";
-import RovSimulator, { RovPhotoRecord } from "./RovSimulator";
+import type { RovEvidence } from "../lib/rov3d/handoff";
 import { ClassroomGuide, SandBoxGuide } from "./ClassroomGuide";
 import { playSuccessChime, playVictoryFanfare, playMorseSequence } from "./audio";
 import { groupNames, groupTaskSequences, taskCycle } from "../lib/groupRoutes";
@@ -60,6 +60,18 @@ const toolMemoryCards = [
   { id: "arch-use", pair: "arch", kind: "任務", text: "具備考古知識與經驗，是團隊的小隊長", symbol: "隊", image: "" },
 ] as const;
 const toolMemoryAnswer = ["arch", "mag", "mbes", "rov", "sbp", "sss"].join("|");
+
+function RovEvidencePhotos({ evidence }: { evidence: RovEvidence | null }) {
+  if (!evidence) return <p>目前沒有關主送出的 ROV 照片。</p>;
+  return <div className="rov-received-photos" aria-label="關主送出的 ROV 照片">
+    {evidence.photos.map(photo => <figure key={photo.cell}>
+      <a href={photo.png} download={`ROV-${photo.cell}.jpg`} aria-label={photo.cell === "船名" ? "下載船名照片" : "下載文物照片"}>
+        <img src={photo.png} alt={photo.cell === "船名" ? "船身船名照片" : "探方文物照片"} />
+      </a>
+      <figcaption>{photo.cell === "船名" ? "船身船名" : "探方文物"}</figcaption>
+    </figure>)}
+  </div>;
+}
 
 function Field({
   label,
@@ -498,7 +510,34 @@ export default function Home() {
   const currentTask = tasks.find((task) => task.id === active);
   const progress = Math.round((completed.length / tasks.length) * 100);
   const selectedGroup = claimedGroup;
-  const rovRecordKey = selectedGroup && sessionNumber !== null ? `rov-photos:${sessionNumber}:${selectedGroup}` : undefined;
+  const evidenceScope = `${sessionNumber}:${selectedGroup}`;
+  const [receivedRov, setReceivedRov] = useState<{ scope: string; evidence: RovEvidence } | null>(null);
+  const rovEvidence = receivedRov?.scope === evidenceScope ? receivedRov.evidence : null;
+  const [evidenceError,setEvidenceError]=useState("");
+
+  useEffect(() => {
+    if (!selectedGroup || sessionNumber === null || rovEvidence) return;
+    const stop = new AbortController();
+    let pending = false;
+    const receive = async () => {
+      if(pending)return;
+      pending=true;
+      try {
+        const query = new URLSearchParams({ group: selectedGroup, session: String(sessionNumber) });
+        const response = await fetch(`/api/rov-evidence/?${query}`, { cache:"no-store", signal:stop.signal, headers:{"X-Group-Claimant":deviceClaimant()} });
+        if (!response.ok) throw new Error("讀取失敗");
+        const { evidence } = await response.json() as { evidence: RovEvidence | null };
+        if(stop.signal.aborted)return;
+        setEvidenceError("");
+        if(evidence)setReceivedRov({scope:evidenceScope,evidence});
+      } catch {
+        if(!stop.signal.aborted)setEvidenceError("暫時無法同步照片，系統會自動重試。");
+      } finally { pending=false; }
+    };
+    void receive();
+    const timer = window.setInterval(receive,3000);
+    return ()=>{stop.abort();window.clearInterval(timer);};
+  }, [selectedGroup,sessionNumber,evidenceScope,rovEvidence]);
 
   useEffect(() => {
     if (!loaded || !selectedGroup) return;
@@ -522,7 +561,7 @@ export default function Home() {
   const currentStation = currentRouteTask;
   const rovAllowed = currentStation === "rov";
   const rovSelectedCell = answers.rovSurveyCell ?? "";
-  const rovSurvey = checkSurvey(answers.rovSurveyZone ?? "", answers.rovSurveyArea ?? "", answers.rovShipName ?? "", rovSelectedCell, answers.rovSurveyArtifact ?? "");
+  const rovSurvey = checkSurvey(rovEvidence?.zone ?? "", answers.rovSurveyArea ?? "", answers.rovShipName ?? "", rovSelectedCell, rovEvidence?.artifactCell ?? "");
   const orderedTabs = useMemo(() => {
     const sequence = groupTaskSequences[selectedGroup];
     if (!sequence) return tabs;
@@ -605,7 +644,7 @@ export default function Home() {
         hint: "砲彈與日式青花瓷片指向哪艘船？發現遺物時應先做什麼？",
       },
     }),
-    [answers],
+    [answers, rovEvidence],
   );
 
   const finishTask = () => {
@@ -616,7 +655,7 @@ export default function Home() {
     }
     if (currentTask.id === "rov") {
       if (!rovSurvey.recorded) {
-        setMessage("請先找關主老師操作 ROV，拍攝一張船身船名和一張探方文物，再按「確認兩張證據」。");
+        setMessage("請先找關主老師。等老師從教師端送出船名照與文物照後，這裡就會開放作答。");
         return;
       }
       if (!rovSurvey.area) {
@@ -1142,13 +1181,11 @@ export default function Home() {
 
           {active === "rov" && !activeTaskLocked && (rovAllowed || completed.includes("rov")) && (
             <TaskLayout number={missionNumber("rov", "04")} title="ROV海底定位" subtitle="操控 ROV 探索海域並記錄探方">
-              <p className="rov-station-notice"><strong>請先找 ROV 關主老師報到！</strong> 等老師確認輪到你們，再領取手把、選擇探索區域並操作。</p>
+              <p className="rov-station-notice"><strong>請先找 ROV 關主老師報到！</strong> 在老師的電腦操作 ROV；這台平板不用接手把。老師送出照片後，此處會自動開放作答。</p>
               <div className="role-strip"><span>操作員</span><i>→</i><span>影像觀測員</span><i>→</i><span>安全紀錄員</span></div>
-              <RovSimulator key={selectedGroup + ":" + sessionNumber} recordKey={rovRecordKey} onComplete={(number, artifactCell) => {
-                setAnswers(current=>({...current,rovSurveyZone:number,rovSurveyArtifact:artifactCell}));
-                setMessage("");
-                document.getElementById("rov-identification")?.scrollIntoView({ behavior: "smooth", block: "center" });
-              }} />
+              <p role="status">{rovEvidence ? "已收到關主送出的兩張照片，可以作答。" : evidenceError || "等待關主老師送出照片…"}</p>
+              {rovEvidence && <>
+              <RovEvidencePhotos evidence={rovEvidence} />
               <div id="rov-identification">
                 <p>{rovSurvey.recorded ? "船名與文物照片已確認。請依你們的調查紀錄作答。" : "先記下區域，再拍攝船身船名與探方文物各一張。系統不會代填答案。"}</p>
                 <Field label="第 1 題｜你們選擇的探索區域名稱是什麼？" value={answers.rovSurveyArea ?? ""} onChange={(v) => update("rovSurveyArea", v)} placeholder="填寫你們在區域選單看到的完整名稱" />
@@ -1171,6 +1208,7 @@ export default function Home() {
               <Question title="靠近遺址時，正確的操作方式是？">
                 <Choice value={answers.rovSafety ?? ""} answer="保持距離、拍攝記錄、不碰撞遺物" options={["快速撞開泥沙找線索", "保持距離、拍攝記錄、不碰撞遺物", "用纜線勾起文物"]} onChange={(v) => update("rovSafety", v)} />
               </Question>
+              </>}
             </TaskLayout>
           )}
 
@@ -1235,7 +1273,7 @@ export default function Home() {
 
           {active === "artifact" && !activeTaskLocked && (
             <TaskLayout number={missionNumber("artifact", "06")} title="文物鑑識與保存" subtitle="文物的價值來自它與遺址的關係" image="/artifact-board.png">
-              <RovPhotoRecord recordKey={rovRecordKey} />
+              <RovEvidencePhotos evidence={rovEvidence} />
               <SandBoxGuide />
               <div className="evidence-card">
                 <span>未知沉船證物袋</span>
@@ -1313,7 +1351,7 @@ export default function Home() {
               completed={completed}
               navigate={navigate}
             />
-            <div className="task-content"><RovPhotoRecord recordKey={rovRecordKey} /></div>
+            <div className="task-content"><RovEvidencePhotos evidence={rovEvidence} /></div>
             </>
           )}
 

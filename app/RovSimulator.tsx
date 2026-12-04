@@ -9,6 +9,7 @@ import { trailFor, wreckLayout } from "../lib/rov3d/exploration";
 import { createSchool } from "../lib/rov3d/fishSchool";
 import { evidencePhotos, hullPhotoCell, isEvidenceDistance, surveys } from "../lib/rov3d/survey";
 import RovControllerGuide from "./RovControllerGuide";
+import { flightProfiles, type RovEvidence } from "../lib/rov3d/handoff";
 
 import { useEffect, useRef, useState } from "react";
 
@@ -45,11 +46,15 @@ export function RovPhotoRecord({ recordKey }: { recordKey?: string }) {
 type AxisBinding = { index: number; center: number; sign: number };
 const calibrationSteps = ["左搖桿往右", "左搖桿往前"];
 
-export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (zone: string, artifactCell: string) => void; recordKey?: string }) {
+export default function RovSimulator({ onComplete, recordKey, recipient, sending, delivered, deliveryStatus }: { onComplete?: (evidence: RovEvidence) => void; recordKey?: string; recipient?: string; sending?: boolean; delivered?: boolean; deliveryStatus?: string }) {
   const [zone, setZone] = useState(onComplete ? -1 : 0);
   const [audioRunning,setAudioRunning]=useState(false);
   const [mix,setMix]=useState(defaultMix);
   const [mode,setMode]=useState<"camera"|"sonar">("camera");
+  const [flight,setFlight]=useState<keyof typeof flightProfiles>("cruise");
+  const flightRef=useRef(flight);
+  flightRef.current=flight;
+  const previousGearButton=useRef(false);
   const [range,setRange]=useState<SonarRange>(50);
   const [scan,setScan]=useState<SonarScan|null>(null);
   const [bindings,setBindings]=useState({mode:2,ping:3});
@@ -165,6 +170,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
   function launch(index: number) {
     startAudio();
     setMode("camera");setScan(null);lastPing.current=-10000;
+    setFlight("cruise");
     surveyed.current.clear();
     discovered.current=0;
     setDiscovery(0);
@@ -208,7 +214,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
     ink.font="16px sans-serif";
     ink.fillStyle="#e4f8fa";
     ink.fillText(`區域 ${zone+1} · 深度 ${pose.depth.toFixed(1)} m · 航向 ${heading}°${evidenceLabel}`,14,photo.height-13);
-    const png = photo.toDataURL("image/png");
+    const png = photo.toDataURL("image/jpeg", .68);
     setLatestPhoto(png);
     const save = (cell: string) => {
       if (!recordKey) return;
@@ -231,7 +237,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       shotRef.current = next;
       setShots(next);
       const evidenceSaved = save(target.cell);
-      setMessage((next.length === 2 ? "兩種證據已拍齊，請按「確認兩張證據」。" : isHull ? "已保留船名照片，請拍一格探方文物。" : "已保留文物照片，請找船身舊字。") +
+      setMessage((next.length === 2 ? onComplete ? `兩種證據已拍齊，可送出給${recipient}。` : "兩種證據已拍齊；示範模式不送出照片。" : isHull ? "已保留船名照片，請拍一格探方文物。" : "已保留文物照片，請找船身舊字。") +
         (evidenceSaved === false ? " 此裝置無法儲存，請先下載照片。" : ""));
       return;
     }
@@ -278,6 +284,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
         (event.target instanceof HTMLElement && event.target.closest("input, select, textarea, [contenteditable]")))return;
       if(event.code==="KeyM")setMode(value=>value==="camera"?"sonar":"camera");
       if(event.code==="KeyP")pingAction.current();
+      if(event.code==="KeyF")setFlight(value=>value==="cruise"?"precision":"cruise");
     };
     window.addEventListener("keydown",keys);
     const shot = (time: number) => {
@@ -303,11 +310,15 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       const dive = driving ? trigger(6) - trigger(7) : 0;
       const pitch = Math.max(-.18, Math.min(.38, .17 + (driving && !profile ? axis(2) : 0) * .22));
       const hover = !yaw && !thrust && !dive;
-      p.yaw += Math.max(-1, Math.min(1, yaw)) * dt * 1.35;
-      const nx = p.x + Math.sin(p.yaw) * Math.max(-1, Math.min(1, thrust)) * dt * 4.6
-        + Math.abs(thrust)*region.current*dt;
-      const nz = p.z + Math.cos(p.yaw) * Math.max(-1, Math.min(1, thrust)) * dt * 4.6;
-      const nd = Math.max(0, p.depth + Math.max(-1, Math.min(1, dive)) * dt * 2.8);
+      const gearButton=!!pad?.buttons[11]?.pressed;
+      if(driving&&gearButton&&!previousGearButton.current)setFlight(value=>value==="cruise"?"precision":"cruise");
+      previousGearButton.current=gearButton;
+      const gear=flightProfiles[flightRef.current];
+      p.yaw += Math.max(-1, Math.min(1, yaw)) * dt * gear.turn;
+      const nx = p.x + Math.sin(p.yaw) * Math.max(-1, Math.min(1, thrust)) * dt * gear.travel
+        + Math.abs(thrust)*region.current*dt*gear.current;
+      const nz = p.z + Math.cos(p.yaw) * Math.max(-1, Math.min(1, thrust)) * dt * gear.travel;
+      const nd = Math.max(0, p.depth + Math.max(-1, Math.min(1, dive)) * dt * gear.vertical);
       const obstacles = world.clearance;
       const clearance = obstacles(p.x,p.z,p.depth);
       const floorContact = nd > bed(nx,nz)-.48 && (dive > 0 || !!thrust);
@@ -388,6 +399,10 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
         <button type="button" aria-pressed={mode==="camera"} onClick={()=>setMode("camera")}>水下影像 CAM 01</button>
         <button type="button" aria-pressed={mode==="sonar"} onClick={()=>setMode("sonar")}>聲納搜尋 SONAR</button>
       </nav>
+      <nav className="rov-zones" aria-label="ROV 航行模式">
+        <button type="button" aria-pressed={flight==="cruise"} onClick={()=>setFlight("cruise")}>巡航｜遠距推進</button>
+        <button type="button" aria-pressed={flight==="precision"} onClick={()=>setFlight("precision")}>精細操作｜靠近與拍照</button>
+      </nav>
       <div className={`rov-monitor rov-console ${hud.warning.startsWith("碰撞") ? "rov-impact" : ""}`}>
         <div className="rov-camera" style={{display:mode==="camera"?"block":"none"}}>
           <canvas ref={canvas} width={960} height={520} aria-label="ROV 即時水下影像" />
@@ -422,7 +437,8 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
           })}
         </div>
         <button type="button" disabled={mode !== "camera"} onClick={()=>photoAction.current()}>拍照（手把 A）</button>{" "}
-        {onComplete && <button type="button" className="primary" disabled={shots.length !== 2} onClick={()=>{const artifact=shotRef.current.find(shot=>shot.cell!==hullPhotoCell);if(!artifact||shotRef.current.length!==2)return;audio.current?.event("complete");onComplete(String(zone+1),artifact.cell);}}>確認兩張證據，前往調查題</button>}
+        {onComplete && <button type="button" className="primary" disabled={shots.length !== 2 || sending || delivered} onClick={()=>{const artifact=shotRef.current.find(shot=>shot.cell!==hullPhotoCell);if(!artifact||shotRef.current.length!==2)return;onComplete({zone:String(zone+1),artifactCell:artifact.cell,photos:shotRef.current});}}>{delivered ? `已送達 ${recipient}` : sending ? "送出中…" : `送出兩張證據給 ${recipient}`}</button>}
+        {deliveryStatus && <p role="status">{deliveryStatus}</p>}
         <p role="status">{message || "開燈拍一張船身舊字，再拍一張探方文物；一般航拍不會覆蓋證據。"}</p>
       </section>
       <p>{controllerStatus}</p>
@@ -451,7 +467,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       <button type="button" onClick={()=>setHint(Math.min(2,hint+1))}>下一個提示</button>{" "}
       <button type="button" onClick={()=>{if(window.confirm("返回區域選擇？已儲存的探方證據可在重選同區域後繼續使用。"))setZone(-1);}}>返回區域選擇</button>
       <p>探方方位：北在上，左西右東。北排 A1・A2・A3，南排 B1・B2・B3。</p>
-      {latestPhoto && <figure className="rov-photo-preview"><img src={latestPhoto} alt="最近一次拍下的 ROV 水下影像" /><figcaption>最近一次快門預覽（不影響上方兩張證據）</figcaption><a href={latestPhoto} download="ROV-水下照片.png">下載這張照片</a></figure>}
+      {latestPhoto && <figure className="rov-photo-preview"><img src={latestPhoto} alt="最近一次拍下的 ROV 水下影像" /><figcaption>最近一次快門預覽（不影響上方兩張證據）</figcaption><a href={latestPhoto} download="ROV-水下照片.jpg">下載這張照片</a></figure>}
     </>}
   </section>;
 }

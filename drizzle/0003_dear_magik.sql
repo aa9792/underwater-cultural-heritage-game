@@ -1,0 +1,1 @@
+ALTER TABLE `group_progress` ADD `rov_evidence` text DEFAULT '' NOT NULL;
