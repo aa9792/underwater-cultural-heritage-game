@@ -13,7 +13,7 @@ export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:
   renderer.setSize(960,520,false);
   renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.toneMapping=T.ACESFilmicToneMapping;
-  const {scene,cells,colliders,trail,layout,ground,nameMount}=generateScene(zone,evidence,clues,clueCount,region);
+  const {scene,cells,colliders,trail,layout,ground,nameSurface}=generateScene(zone,evidence,clues,clueCount,region);
   const map=new T.Group();
   // Navigation coordinates increase northward. WebGL camera looks down -Z.
   for(const item of [...scene.children]) map.add(item);
@@ -35,26 +35,37 @@ export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:
     scene.add(sign);
   }
   for(const cell of cells)marker(cell.cell,cell.x-.30,cell.y+.11,cell.z-.28,.32);
+  const nameCenter=shipName?nameSurface(.5,.5):null;
+  if(nameCenter)nameCenter.z*=-1;
   if(shipName){
     const plate=document.createElement("canvas");
     plate.width=768;plate.height=192;
     const ink=plate.getContext("2d");
     if(ink){
-      ink.fillStyle="#253135";ink.fillRect(0,0,768,192);
-      ink.strokeStyle="#ae9671";ink.lineWidth=9;ink.strokeRect(9,9,750,174);
-      ink.fillStyle="#fff1c8";ink.textAlign="center";ink.textBaseline="middle";
+      ink.fillStyle="#b2a78b";ink.textAlign="center";ink.textBaseline="middle";
       ink.font='bold 110px "Microsoft JhengHei", "Noto Sans CJK TC", sans-serif';
-      ink.fillText(shipName,384,99,692);
+      ink.fillText(shipName,384,99,720);
+      // Scraped paint, pitting and plank seams reveal the original hull under the letters.
+      ink.globalCompositeOperation="destination-out";
+      let wear=zone+532;
+      const random=()=>((wear=(Math.imul(wear,1664525)+1013904223)>>>0)/4294967296);
+      for(let i=0;i<1050;i++){
+        const x=random()*768,y=random()*192;
+        ink.globalAlpha=.2+random()*.55;
+        ink.fillRect(x,y,1+random()*13,1+random()*3);
+      }
+      [63,128].forEach(y=>{ink.globalAlpha=region.wood?.8:.35;ink.fillRect(0,y,768,2.5);});
       const texture=new T.CanvasTexture(plate);
       texture.colorSpace=T.SRGBColorSpace;
-      const material=new T.MeshStandardMaterial({map:texture,roughness:.84,emissive:"#ffffff",emissiveMap:texture,emissiveIntensity:.06});
-      const geometry=new T.PlaneGeometry(3.8,.95);
-      for(const side of [-1,1]){
-        const sign=new T.Mesh(geometry,material);
-        sign.position.set(layout.dx+side*nameMount.x,nameMount.y,-nameMount.z);
-        sign.rotation.y=side*Math.PI/2;
-        scene.add(sign);
+      const material=new T.MeshStandardMaterial({map:texture,roughness:.94,transparent:true,alphaTest:.04,opacity:.76,depthWrite:false,side:T.DoubleSide});
+      const geometry=new T.PlaneGeometry(1,1,12,5);
+      const positions=geometry.getAttribute("position"),uv=geometry.getAttribute("uv");
+      for(let i=0;i<positions.count;i++){
+        const p=nameSurface(uv.getX(i),uv.getY(i));
+        positions.setXYZ(i,p.x,p.y,-p.z);
       }
+      geometry.computeVertexNormals();
+      scene.add(new T.Mesh(geometry,material));
     }
   }
   marker("N ↑",layout.dx,-28.98,33.15+layout.dz,.62);
@@ -234,6 +245,17 @@ export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:
       particles.position.y=Math.sin(time*.00042)*.24;
       renderer.render(scene,camera);
       let best:{cell:string;distance:number;score:number;clue:string}|null=null;
+      if(lit && nameCenter && camera.position.x < nameCenter.x-1.4){
+        const distance=nameCenter.distanceTo(camera.position);
+        point.copy(nameCenter).project(camera);
+        const score=Math.hypot(point.x*480,point.y*260);
+        if(distance>=2 && distance<=8 && point.z>=-1 && point.z<=1 && score<=96){
+          raycaster.ray.origin.copy(camera.position);
+          raycaster.ray.direction.copy(nameCenter).sub(camera.position).normalize();
+          const hit=raycaster.intersectObjects(map.children,true).find(hit=>!(hit.object instanceof T.Points));
+          if(!hit||hit.distance>=distance-.12)best={cell:"船名",distance,score,clue:"船身舊字"};
+        }
+      }
       if(lit) for(const cell of cells){
         if(!cell.clue)continue;
         sample.set(cell.x,cell.y+.1,-cell.z);

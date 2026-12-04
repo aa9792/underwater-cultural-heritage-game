@@ -238,6 +238,10 @@ export function generateScene(seed: number, evidence: readonly number[], clues: 
     scene.add(mesh);
     return {...item,y};
   });
-  const nameMount = { x: halfBeam(.35)+.13, y: base+deckHeight(.26)-.38, z: 40.2+layout.dz };
-  return {scene,cells,colliders,trail,layout,ground,nameMount};
+  function nameSurface(u:number,v:number){
+    const p=surface(.33-u*.16,-(1.08+v*.42));
+    p.x+=layout.dx-.045;p.z+=layout.dz;
+    return p;
+  }
+  return {scene,cells,colliders,trail,layout,ground,nameSurface};
 }

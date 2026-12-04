@@ -50,6 +50,21 @@ test("both evidence cells are reachable by a camera ray from outside the wreck",
   }
 });
 
+test("weathered lettering is reachable from outside the hull on its painted side", () => {
+  for (const [seed, region] of [...regions.map(region=>[region.seed,region]),[regions[0].seed+139,regions[0]]]) {
+    const {scene,nameSurface,colliders}=generateScene(seed,[1,4],["線索一","線索二"],4,region);
+    scene.updateMatrixWorld(true);
+    const target=nameSurface(.5,.5);
+    const offsets=[3,4.5,6].flatMap(x=>[.6,1.25,1.8].flatMap(y=>[-2,-1,0,1,2].map(z=>new Vector3(-x,y,z))));
+    assert.ok(offsets.some(offset=>{
+      const origin=target.clone().add(offset);
+      const direction=target.clone().sub(origin).normalize();
+      const hit=new Raycaster(origin,direction).intersectObjects(scene.children,true)[0];
+      return !colliders.some(box=>box.distanceToPoint(origin)<.65) && (!hit||hit.distance>=origin.distanceTo(target)-.12);
+    }),region.name);
+  }
+});
+
 test("sonar respects trace distance, scan limits, and attenuation",()=>{
   const trace=angle=>angle<-.2?12:angle>.2?40:null;
   const near=scanSonar(25,trace),far=scanSonar(50,trace);

@@ -521,8 +521,8 @@ export default function Home() {
   const selectedRound = selectedSequence.indexOf(currentRouteTask) + 1;
   const currentStation = currentRouteTask;
   const rovAllowed = currentStation === "rov";
-  const rovSelectedCells = (answers.rovSurveyCells ?? "").split("|").filter(Boolean);
-  const rovSurvey = checkSurvey(answers.rovSurveyZone ?? "", answers.rovSurveyArea ?? "", answers.rovShipName ?? "", rovSelectedCells);
+  const rovSelectedCell = answers.rovSurveyCell ?? "";
+  const rovSurvey = checkSurvey(answers.rovSurveyZone ?? "", answers.rovSurveyArea ?? "", answers.rovShipName ?? "", rovSelectedCell, answers.rovSurveyArtifact ?? "");
   const orderedTabs = useMemo(() => {
     const sequence = groupTaskSequences[selectedGroup];
     if (!sequence) return tabs;
@@ -616,7 +616,7 @@ export default function Home() {
     }
     if (currentTask.id === "rov") {
       if (!rovSurvey.recorded) {
-        setMessage("請先找關主老師操作 ROV，拍攝兩格文物並按「確認兩張證據」。");
+        setMessage("請先找關主老師操作 ROV，拍攝一張船身船名和一張探方文物，再按「確認兩張證據」。");
         return;
       }
       if (!rovSurvey.area) {
@@ -624,11 +624,11 @@ export default function Home() {
         return;
       }
       if (!rovSurvey.ship) {
-        setMessage("第 2 題船名不符。開啟探照燈，靠近船側讀取完整名牌。");
+        setMessage("第 2 題船名不符。開啟探照燈，沿船側辨認船殼上褪色的舊字。");
         return;
       }
       if (!rovSurvey.cells) {
-        setMessage("第 3 題格位不符。請核對兩張照片與探方的北向，選出兩格。");
+        setMessage("第 3 題格位不符。請對照你們拍下的文物照片，選出文物所在的一格。");
         return;
       }
       if (answers.rovSafety !== "保持距離、拍攝記錄、不碰撞遺物") {
@@ -1144,26 +1144,27 @@ export default function Home() {
             <TaskLayout number={missionNumber("rov", "04")} title="ROV海底定位" subtitle="操控 ROV 探索海域並記錄探方">
               <p className="rov-station-notice"><strong>請先找 ROV 關主老師報到！</strong> 等老師確認輪到你們，再領取手把、選擇探索區域並操作。</p>
               <div className="role-strip"><span>操作員</span><i>→</i><span>影像觀測員</span><i>→</i><span>安全紀錄員</span></div>
-              <RovSimulator key={selectedGroup + ":" + sessionNumber} recordKey={rovRecordKey} onComplete={(number) => {
-                update("rovSurveyZone", number);
+              <RovSimulator key={selectedGroup + ":" + sessionNumber} recordKey={rovRecordKey} onComplete={(number, artifactCell) => {
+                setAnswers(current=>({...current,rovSurveyZone:number,rovSurveyArtifact:artifactCell}));
+                setMessage("");
                 document.getElementById("rov-identification")?.scrollIntoView({ behavior: "smooth", block: "center" });
               }} />
               <div id="rov-identification">
-                <p>{rovSurvey.recorded ? "兩張探方證據已確認。請依你們的調查紀錄作答。" : "先記下區域、讀取船側名牌，並拍照確認兩格文物。系統不會代填答案。"}</p>
+                <p>{rovSurvey.recorded ? "船名與文物照片已確認。請依你們的調查紀錄作答。" : "先記下區域，再拍攝船身船名與探方文物各一張。系統不會代填答案。"}</p>
                 <Field label="第 1 題｜你們選擇的探索區域名稱是什麼？" value={answers.rovSurveyArea ?? ""} onChange={(v) => update("rovSurveyArea", v)} placeholder="填寫你們在區域選單看到的完整名稱" />
-                <Field label="第 2 題｜船身上的沉船名稱是什麼？" value={answers.rovShipName ?? ""} onChange={(v) => update("rovShipName", v)} placeholder="填寫船側名牌上的完整名稱" />
-                <Question title="第 3 題｜兩件文物分別在哪一格？">
-                  <p>對照拍攝照片：北排在上、西在左。請在探方中選出兩格，再點一次可取消。</p>
+                <Field label="第 2 題｜船身上的沉船名稱是什麼？" value={answers.rovShipName ?? ""} onChange={(v) => update("rovShipName", v)} placeholder="填寫船殼上的完整船名" />
+                <Question title="第 3 題｜你們拍到的文物在哪一格？">
+                  <p>對照文物照片：北排在上、西在左。請在探方中選一格，再點一次可取消。</p>
                   <figure className="rov-answer-grid">
                     <figcaption>↑ 北 N</figcaption>
                     <div role="group" aria-label="六格探方：北排 A1 到 A3，南排 B1 到 B3">
                       {surveyCells.map(cell => {
-                        const chosen = rovSelectedCells.includes(cell);
-                        return <button type="button" key={cell} aria-pressed={chosen} disabled={!chosen && rovSelectedCells.length >= 2}
-                          onClick={() => update("rovSurveyCells", (chosen ? rovSelectedCells.filter(item => item !== cell) : [...rovSelectedCells, cell]).join("|"))}>{cell}</button>;
+                        const chosen = rovSelectedCell === cell;
+                        return <button type="button" key={cell} aria-pressed={chosen}
+                          onClick={() => update("rovSurveyCell", chosen ? "" : cell)}>{cell}</button>;
                       })}
                     </div>
-                    <p aria-live="polite">已選 {rovSelectedCells.length}／2 格</p>
+                    <p aria-live="polite">{rovSelectedCell ? `已選 ${rovSelectedCell}` : "尚未選格"}</p>
                   </figure>
                 </Question>
               </div>

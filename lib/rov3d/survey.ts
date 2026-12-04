@@ -12,22 +12,21 @@ export const surveys = [
 
 const normalize = (value = "") => value.normalize("NFKC").replace(/\s/g, "").replace(/台/g, "臺");
 export const isEvidenceDistance = (meters: number) => meters >= 1.5 && meters <= 12;
+export const hullPhotoCell = "船名";
 
 export function evidencePhotos<T extends { zone: number; cell: string; png: string }>(index: number, photos: T[]) {
-  const matches: T[] = [];
-  for (const cellIndex of surveys[index]?.evidence ?? []) {
-    const photo = photos.find(item => item?.zone === index+1 && item.cell === surveyCells[cellIndex] && typeof item.png === "string");
-    if (photo) matches.push(photo);
-  }
-  return matches;
+  const matches = photos.filter(item => item?.zone === index+1 && typeof item.png === "string");
+  const hull = matches.find(item => item.cell === hullPhotoCell);
+  const artifact = matches.find(item => surveys[index]?.evidence.some(i => item.cell === surveyCells[i]));
+  return [hull, artifact].filter((item): item is T => !!item);
 }
-export function checkSurvey(zone: string, area: string, ship: string, cells: string[]) {
+export function checkSurvey(zone: string, area: string, ship: string, cell: string, photographedCell: string) {
   const survey = /^[1-6]$/.test(zone) ? surveys[Number(zone)-1] : undefined;
   if (!survey) return { recorded: false, area: false, ship: false, cells: false };
   return {
-    recorded: true,
+    recorded: survey.evidence.some(index => surveyCells[index] === photographedCell),
     area: normalize(area) === normalize(survey.area),
     ship: normalize(ship) === normalize(survey.ship),
-    cells: cells.length === 2 && new Set(cells).size === 2 && survey.evidence.every(index => cells.includes(surveyCells[index])),
+    cells: cell === photographedCell && survey.evidence.some(index => surveyCells[index] === cell),
   };
 }
