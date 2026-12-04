@@ -7,13 +7,13 @@ import { regions, type Region } from "../../lib/rov3d/regions";
 export type Pose = { x:number; z:number; depth:number; yaw:number };
 export type Fish = { position:T.Vector3; size:number; yaw:number; phase:number };
 
-export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:readonly number[], clues:readonly string[], modelUrl?:string, clueCount=4,region:Region=regions[0]) {
+export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:readonly number[], clues:readonly string[], modelUrl?:string, clueCount=4,region:Region=regions[0],shipName?:string) {
   const renderer=new T.WebGLRenderer({canvas, antialias:true, preserveDrawingBuffer:true, powerPreference:"high-performance"});
   renderer.setPixelRatio(1);
   renderer.setSize(960,520,false);
   renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.toneMapping=T.ACESFilmicToneMapping;
-  const {scene,cells,colliders,trail,layout,ground}=generateScene(zone,evidence,clues,clueCount,region);
+  const {scene,cells,colliders,trail,layout,ground,nameMount}=generateScene(zone,evidence,clues,clueCount,region);
   const map=new T.Group();
   // Navigation coordinates increase northward. WebGL camera looks down -Z.
   for(const item of [...scene.children]) map.add(item);
@@ -35,11 +35,34 @@ export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:
     scene.add(sign);
   }
   for(const cell of cells)marker(cell.cell,cell.x-.30,cell.y+.11,cell.z-.28,.32);
+  if(shipName){
+    const plate=document.createElement("canvas");
+    plate.width=768;plate.height=192;
+    const ink=plate.getContext("2d");
+    if(ink){
+      ink.fillStyle="#253135";ink.fillRect(0,0,768,192);
+      ink.strokeStyle="#ae9671";ink.lineWidth=9;ink.strokeRect(9,9,750,174);
+      ink.fillStyle="#fff1c8";ink.textAlign="center";ink.textBaseline="middle";
+      ink.font='bold 110px "Microsoft JhengHei", "Noto Sans CJK TC", sans-serif';
+      ink.fillText(shipName,384,99,692);
+      const texture=new T.CanvasTexture(plate);
+      texture.colorSpace=T.SRGBColorSpace;
+      const material=new T.MeshStandardMaterial({map:texture,roughness:.84,emissive:"#ffffff",emissiveMap:texture,emissiveIntensity:.06});
+      const geometry=new T.PlaneGeometry(3.8,.95);
+      for(const side of [-1,1]){
+        const sign=new T.Mesh(geometry,material);
+        sign.position.set(layout.dx+side*nameMount.x,nameMount.y,-nameMount.z);
+        sign.rotation.y=side*Math.PI/2;
+        scene.add(sign);
+      }
+    }
+  }
   marker("N ↑",layout.dx,-28.98,33.15+layout.dz,.62);
   const camera=new T.PerspectiveCamera(56,960/520,.12,165);
   const target=new T.Vector3();
-  const lamp=new T.SpotLight("#d8eee7",220,29,.44,.62,1.65);
-  scene.add(lamp,lamp.target);
+  const lamp=new T.SpotLight("#fff5dd",920,38,.48,.55,1.55);
+  const fill=new T.PointLight("#b2efff",58,15,1.5);
+  scene.add(lamp,lamp.target,fill);
   const fishBody=new T.LatheGeometry([new T.Vector2(0,-.55),new T.Vector2(.06,-.41),
     new T.Vector2(.18,-.14),new T.Vector2(.20,.13),new T.Vector2(.13,.36),new T.Vector2(0,.51)],10)
     .rotateZ(-Math.PI/2).scale(1,1.14,.63);
@@ -186,6 +209,8 @@ export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:
       lamp.position.copy(camera.position);
       lamp.target.position.copy(target);
       lamp.visible=lit;
+      fill.position.copy(camera.position);
+      fill.visible=lit;
       background.copy(shallow).lerp(deep,Math.min(1,p.depth/30));
       scene.background=background;
       (scene.fog as T.FogExp2).color.copy(background);

@@ -7,24 +7,14 @@ import type { SonarRange } from "../lib/rov3d/sonar";
 import { regions } from "../lib/rov3d/regions";
 import { trailFor, wreckLayout } from "../lib/rov3d/exploration";
 import { createSchool } from "../lib/rov3d/fishSchool";
+import { surveys } from "../lib/rov3d/survey";
+import RovControllerGuide from "./RovControllerGuide";
 
 import { useEffect, useRef, useState } from "react";
 
-const zones = [
-  ["姑婆嶼｜淺色沙丘", 65, 19, 48, [1, 4]],
-  ["澎湖外海｜玄武岩礁", 305, 23, 54, [0, 5]],
-  ["綠島外海｜珊瑚礁坡", 125, 28, 58, [2, 3]],
-  ["澎湖暗礁｜礫石槽", 245, 21, 60, [1, 5]],
-  ["東引海域｜低能見岩坡", 35, 30, 48, [0, 4]],
-  ["將軍澳嶼｜沙紋與礁脊", 165, 25, 57, [2, 4]],
-] as const;
 const R = Math.PI / 180;
 const underwaterStart = { x: 0, z: 0, depth: 17.6, yaw: 280 * R };
 const cells = ["A1", "A2", "A3", "B1", "B2", "B3"];
-const clues = [
-  ["船板", "銅水龍頭"], ["舷窗框", "青花瓷碗"], ["玻璃杯", "磚瓦"],
-  ["砲彈", "弧形銅片"], ["龍紋銅罐", "門字形船件"], ["青花碗", "乾隆通寶"],
-] as const;
 type Position = { x: number; z: number; depth: number; yaw: number };
 type Shot = { cell: string; png: string };
 type RecordedPhoto = Shot & { zone: number };
@@ -56,7 +46,7 @@ type AxisBinding = { index: number; center: number; sign: number };
 const calibrationSteps = ["左搖桿往右", "左搖桿往前"];
 
 export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (zone: string) => void; recordKey?: string }) {
-  const [zone, setZone] = useState(0);
+  const [zone, setZone] = useState(onComplete ? -1 : 0);
   const [audioRunning,setAudioRunning]=useState(false);
   const [mix,setMix]=useState(defaultMix);
   const [mode,setMode]=useState<"camera"|"sonar">("camera");
@@ -137,7 +127,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
   const lamp = useRef(false);
   const gamepadActions = useRef({ photo: false, light: false });
   const photoAction = useRef<() => void>(() => {});
-  const area = zones[zone];
+  const area = surveys[zone];
   calibrationActive.current = calibration !== null;
 
   function calibrate() {
@@ -246,10 +236,10 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
   useEffect(() => {
     if (!area || !canvas.current) return;
     const surface = canvas.current;
-    const evidence = area[4];
+    const evidence = area.evidence;
     let world: ReturnType<typeof createRovWorld>;
     try {
-      world = createRovWorld(surface,mapSeed,evidence,clues[zone],undefined,clueCount,region);
+      world = createRovWorld(surface,mapSeed,evidence,area.clues,undefined,clueCount,region,area.ship);
       worldRef.current=world;
     } catch {
       setCameraError("無法啟動 3D 畫面。請在支援 WebGL 2 的瀏覽器開啟，並確認已啟用硬體加速。");
@@ -372,7 +362,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
   const sweep=difficulty==="expert"?90:difficulty==="guided"?22.5:45;
 
   return <section className="rov-simulator" onPointerDownCapture={()=>{if(!audio.current?.running)startAudio();}} onKeyDownCapture={()=>{if(!audio.current?.running)startAudio();}}>
-    <h2>船上 ROV 操控台</h2>
+    <h2>船上 ROV 操控台{onComplete && area ? `｜${area.area}` : ""}</h2>
     {!area ? <>
       <p>選擇探索區域。ROV 從水下懸停開始，可先確認方位與深度，再開始搜尋。</p>
       {!onComplete && <div className="rov-zones">
@@ -381,8 +371,8 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
         <label>難度 <select value={difficulty} onChange={e=>setDifficulty(e.target.value)}><option value="guided">引導</option><option value="normal">標準</option><option value="expert">進階</option></select></label>
         <label><input type="checkbox" checked={fullMap} onChange={e=>setFullMap(e.target.checked)} /> 教師完整地圖</label>
       </div>}
-      <div className="rov-zones">{zones.map(([name],i)=><button type="button" key={name} onClick={()=>launch(i)}>區域 {i+1}｜{i<5?regions[i].name:"延伸題組｜東北角岩礁"}</button>)}</div>
-      <p>五種海域是教學模擬。六個原有船名判讀題組及照片紀錄維持原編號。</p>
+      <div className="rov-zones">{surveys.map(({area:name},i)=><button type="button" key={name} onClick={()=>launch(i)}>區域 {i+1}｜{name}</button>)}</div>
+      <p>請記下選擇的探索區域。船名為教學模擬命名，需靠近船身自行觀察。</p>
     </> : <>
       <nav className="rov-zones" aria-label="ROV 影像模式">
         <button type="button" aria-pressed={mode==="camera"} onClick={()=>setMode("camera")}>水下影像 CAM 01</button>
@@ -413,6 +403,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
         </aside>
       </div>
       <p>{controllerStatus}</p>
+      <RovControllerGuide mode={bindings.mode} ping={bindings.ping} />
       {!audioRunning&&<button type="button" onClick={startAudio}>啟用 ROV 音效</button>}
       <details><summary>音效與聲納按鍵</summary>
         <label><input type="checkbox" checked={mix.musicEnabled} onChange={e=>updateMix({...mix,musicEnabled:e.target.checked})}/> 馬達運轉聲</label>{" "}
@@ -430,18 +421,17 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       </details>
       <button type="button" onClick={calibrate}>{calibration ? "記錄這個方向" : "手把校正"}</button>
       {calibration ? <p role="status">請把「{calibrationSteps[calibration.bindings.length]}」推到底並保持，再用滑鼠點上方按鈕。</p> : <p>開始校正前，先放開兩支搖桿和扳機。</p>}
-      <p>左搖桿航行與轉向，LT 下潛、RT 上浮。放開左搖桿和扳機即可定點懸停。A 拍照，B 開關燈。</p>
       <p>探索進度 {Math.min(discovery,clueCount)}／{clueCount} 線索 · {discovery>clueCount?"已定位沉船":"沉船未定位"}</p>
-      <p>提示：{discovery>clueCount?"到船尾找白色探方，開燈並對準文物拍照。":
+      <p>提示：{discovery>clueCount?"開燈讀船側名牌，再到船尾找白色探方，對準兩件文物拍照。":
         hint===0?"下潛確認海床距離，開燈搜尋。把異常物件放進畫面，按 A 記錄。":
         `以目前位置向約 ${Math.round(goalBearing/(hint===1?sweep:sweep/2))*(hint===1?sweep:sweep/2)%360}° 搜尋${hint===2&&difficulty!=="expert"?`，下一個訊號約 ${Math.round(Math.hypot(goal.x-hud.x,goal.z-hud.z)/15)*15} m`:""}。`}</p>
       <button type="button" onClick={()=>setHint(Math.min(2,hint+1))}>下一個提示</button>{" "}
       <button type="button" onClick={()=>{if(window.confirm("返回區域選擇？本次尚未下載的照片會清除。"))setZone(-1);}}>返回區域選擇</button>
-      <p role="status">{message || "從水面下潛，搜尋沉船與兩格文物線索。"}</p>
+      <p role="status">{message || "從水下懸停位置出發，搜尋沉船與兩格文物線索。"}</p>
       <p>探方方位：北在上，左西右東。北排 A1・A2・A3，南排 B1・B2・B3。</p>
       {latestPhoto && <figure className="rov-photo-preview"><img src={latestPhoto} alt="最近一次拍下的 ROV 水下影像" /><figcaption>最近一次拍照</figcaption><a href={latestPhoto} download="ROV-水下照片.png">下載這張照片</a></figure>}
       <div className="rov-zones">{shots.map(s=><a key={s.cell} href={s.png} download={`ROV-區域${zone+1}-${s.cell}.png`}><img src={s.png} alt={s.cell+" 探方拍攝紀錄"} />下載 {s.cell} 照片</a>)}</div>
-      {shots.length===2&&onComplete&&<button type="button" className="primary" onClick={()=>{audio.current?.event("complete");onComplete(String(zone+1));}}>確認兩張證據，回到船名檢核</button>}
+      {shots.length===2&&onComplete&&<button type="button" className="primary" onClick={()=>{audio.current?.event("complete");onComplete(String(zone+1));}}>確認兩張證據，前往調查題</button>}
     </>}
   </section>;
 }

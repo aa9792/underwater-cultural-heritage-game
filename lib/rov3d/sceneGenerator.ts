@@ -238,5 +238,6 @@ export function generateScene(seed: number, evidence: readonly number[], clues: 
     scene.add(mesh);
     return {...item,y};
   });
-  return {scene,cells,colliders,trail,layout,ground};
+  const nameMount = { x: halfBeam(.35)+.13, y: base+deckHeight(.26)-.38, z: 40.2+layout.dz };
+  return {scene,cells,colliders,trail,layout,ground,nameMount};
 }

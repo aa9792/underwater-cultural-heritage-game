@@ -6,6 +6,7 @@ import RovSimulator, { RovPhotoRecord } from "./RovSimulator";
 import { ClassroomGuide, SandBoxGuide } from "./ClassroomGuide";
 import { playSuccessChime, playVictoryFanfare, playMorseSequence } from "./audio";
 import { groupNames, groupTaskSequences, taskCycle } from "../lib/groupRoutes";
+import { checkSurvey, surveyCells } from "../lib/rov3d/survey";
 
 type Answers = Record<string, string>;
 const tasks = [
@@ -59,17 +60,6 @@ const toolMemoryCards = [
   { id: "arch-use", pair: "arch", kind: "任務", text: "具備考古知識與經驗，是團隊的小隊長", symbol: "隊", image: "" },
 ] as const;
 const toolMemoryAnswer = ["arch", "mag", "mbes", "rov", "sbp", "sss"].join("|");
-const rovShipByDraw: Record<string, string> = {
-  "1": "博卡喇汽輪",
-  "2": "山藤丸號",
-  "3": "綠島一號",
-  "4": "廣丙艦",
-  "5": "蘇布倫號",
-  "6": "將軍一號",
-};
-const normalizeDrawNumber = (value = "") =>
-  value.trim().replace(/[１２３４５６]/g, (digit) => String("１２３４５６".indexOf(digit) + 1));
-const normalizeShipName = (value = "") => value.replace(/[\s　·．。]/g, "").trim();
 
 function Field({
   label,
@@ -531,12 +521,8 @@ export default function Home() {
   const selectedRound = selectedSequence.indexOf(currentRouteTask) + 1;
   const currentStation = currentRouteTask;
   const rovAllowed = currentStation === "rov";
-  const rovDrawNumber = normalizeDrawNumber(answers.rovDrawNumber);
-  const rovExpectedShip = rovShipByDraw[rovDrawNumber] ?? "";
-  const rovPairAnswered = Boolean(rovDrawNumber && answers.rovShipName?.trim());
-  const rovPairCorrect =
-    Boolean(rovExpectedShip) &&
-    normalizeShipName(rovExpectedShip) === normalizeShipName(answers.rovShipName);
+  const rovSelectedCells = (answers.rovSurveyCells ?? "").split("|").filter(Boolean);
+  const rovSurvey = checkSurvey(answers.rovSurveyZone ?? "", answers.rovSurveyArea ?? "", answers.rovShipName ?? "", rovSelectedCells);
   const orderedTabs = useMemo(() => {
     const sequence = groupTaskSequences[selectedGroup];
     if (!sequence) return tabs;
@@ -601,9 +587,9 @@ export default function Home() {
       },
       rov: {
         ok:
-          answers.rovSimulationZone === rovDrawNumber && rovPairCorrect &&
+          rovSurvey.recorded && rovSurvey.area && rovSurvey.ship && rovSurvey.cells &&
           answers.rovSafety === "保持距離、拍攝記錄、不碰撞遺物",
-        hint: "請確認抽籤號碼為1到6、沉船名稱與該號碼相符，並選擇不擾動遺址的操作方式。",
+        hint: "請選擇不擾動遺址的安全操作方式。",
       },
       morse: {
         ok:
@@ -629,20 +615,24 @@ export default function Home() {
       return;
     }
     if (currentTask.id === "rov") {
-      if (!rovExpectedShip || answers.rovSimulationZone !== rovDrawNumber) {
-        setMessage("請先完成模擬航行，拍攝並確認兩格探方照片。");
+      if (!rovSurvey.recorded) {
+        setMessage("請先找關主老師操作 ROV，拍攝兩格文物並按「確認兩張證據」。");
         return;
       }
-      if (!answers.rovShipName?.trim()) {
-        setMessage("還差一點：請填寫完整的沉船名稱。");
+      if (!rovSurvey.area) {
+        setMessage("請確認第 1 題填的是本組選擇的完整探索區域名稱。");
         return;
       }
-      if (!rovPairCorrect) {
-        setMessage(`還差一點：第${rovDrawNumber}號與填寫的沉船名稱不相符，請再觀察探索圖上的遺物線索。`);
+      if (!rovSurvey.ship) {
+        setMessage("第 2 題船名不符。開啟探照燈，靠近船側讀取完整名牌。");
+        return;
+      }
+      if (!rovSurvey.cells) {
+        setMessage("第 3 題格位不符。請核對兩張照片與探方的北向，選出兩格。");
         return;
       }
       if (answers.rovSafety !== "保持距離、拍攝記錄、不碰撞遺物") {
-        setMessage("號碼與沉船名稱正確！還要完成下方的ROV安全操作題才可過關。");
+        setMessage("前三題正確！請再完成最後一題安全操作檢核。");
         return;
       }
     }
@@ -932,7 +922,7 @@ export default function Home() {
                   </article>
                   <article className="demo-card demo-rov">
                     <span>02</span><h3>一次一組操作 ROV</h3>
-                    <p>六組依固定路線輪轉，抽籤後觀察遺物線索，配對正確沉船才能過關。</p>
+                    <p>六組依固定路線輪轉；到 ROV 站先找關主，再選海域、讀船名並記錄探方。</p>
                     <img src="/underwater-exploration.png" alt="ROV沉船定位任務地圖縮圖" />
                   </article>
                   <article className="demo-card demo-live">
@@ -1152,58 +1142,31 @@ export default function Home() {
 
           {active === "rov" && !activeTaskLocked && (rovAllowed || completed.includes("rov")) && (
             <TaskLayout number={missionNumber("rov", "04")} title="ROV海底定位" subtitle="操控 ROV 探索海域並記錄探方">
+              <p className="rov-station-notice"><strong>請先找 ROV 關主老師報到！</strong> 等老師確認輪到你們，再領取手把、選擇探索區域並操作。</p>
               <div className="role-strip"><span>操作員</span><i>→</i><span>影像觀測員</span><i>→</i><span>安全紀錄員</span></div>
               <RovSimulator key={selectedGroup + ":" + sessionNumber} recordKey={rovRecordKey} onComplete={(number) => {
-                update("rovDrawNumber", number);
-                update("rovSimulationZone", number);
+                update("rovSurveyZone", number);
                 document.getElementById("rov-identification")?.scrollIntoView({ behavior: "smooth", block: "center" });
               }} />
-              <details className="ship-reference-drawer">
-                <summary>🚢 查看六大沉船特徵線索速查手冊（點擊展開 / 收合）</summary>
-                <div className="ship-guide-grid">
-                  <div className="ship-guide-card">
-                    <strong>博卡喇汽輪</strong>
-                    <span>1892年｜澎湖姑婆嶼｜颱風觸礁</span>
-                    <small>線索：絲綢、茶葉、硬幣、乘客用品</small>
-                  </div>
-                  <div className="ship-guide-card">
-                    <strong>山藤丸號</strong>
-                    <span>二戰時期｜澎湖海域｜運輸途中觸礁</span>
-                    <small>線索：船體零件、餐具、軍用品</small>
-                  </div>
-                  <div className="ship-guide-card">
-                    <strong>綠島一號</strong>
-                    <span>19世紀中葉｜綠島外海｜原因仍在研究</span>
-                    <small>線索：錢幣、法國酒瓶、中西陶瓷、橄欖種子</small>
-                  </div>
-                  <div className="ship-guide-card">
-                    <strong>廣丙艦</strong>
-                    <span>清末1895年｜澎湖海域｜暴風雨撞上暗礁</span>
-                    <small>線索：銅製品、砲彈、日式青花瓷片、白釉瓷盤</small>
-                  </div>
-                  <div className="ship-guide-card">
-                    <strong>蘇布倫號</strong>
-                    <span>1901年｜馬祖東引海域｜濃霧視線不良觸礁</span>
-                    <small>線索：船體零件與約800噸不明貨物</small>
-                  </div>
-                  <div className="ship-guide-card">
-                    <strong>將軍一號</strong>
-                    <span>清代中葉｜澎湖將軍澳嶼海域｜原因仍待考證</span>
-                    <small>線索：安平壺、青花瓷、大量磚瓦材料</small>
-                  </div>
-                </div>
-              </details>
               <div id="rov-identification">
-                <p>{rovDrawNumber ? `已確認區域 ${rovDrawNumber} 的調查紀錄` : "確認兩張照片後，系統會帶入探索區域。"}</p>
-                <Field label="判斷出的沉船名稱" value={answers.rovShipName ?? ""} onChange={(v) => update("rovShipName", v)} placeholder="請填完整沉船名稱" />
+                <p>{rovSurvey.recorded ? "兩張探方證據已確認。請依你們的調查紀錄作答。" : "先記下區域、讀取船側名牌，並拍照確認兩格文物。系統不會代填答案。"}</p>
+                <Field label="第 1 題｜你們選擇的探索區域名稱是什麼？" value={answers.rovSurveyArea ?? ""} onChange={(v) => update("rovSurveyArea", v)} placeholder="填寫你們在區域選單看到的完整名稱" />
+                <Field label="第 2 題｜船身上的沉船名稱是什麼？" value={answers.rovShipName ?? ""} onChange={(v) => update("rovShipName", v)} placeholder="填寫船側名牌上的完整名稱" />
+                <Question title="第 3 題｜兩件文物分別在哪一格？">
+                  <p>對照拍攝照片：北排在上、西在左。請在探方中選出兩格，再點一次可取消。</p>
+                  <figure className="rov-answer-grid">
+                    <figcaption>↑ 北 N</figcaption>
+                    <div role="group" aria-label="六格探方：北排 A1 到 A3，南排 B1 到 B3">
+                      {surveyCells.map(cell => {
+                        const chosen = rovSelectedCells.includes(cell);
+                        return <button type="button" key={cell} aria-pressed={chosen} disabled={!chosen && rovSelectedCells.length >= 2}
+                          onClick={() => update("rovSurveyCells", (chosen ? rovSelectedCells.filter(item => item !== cell) : [...rovSelectedCells, cell]).join("|"))}>{cell}</button>;
+                      })}
+                    </div>
+                    <p aria-live="polite">已選 {rovSelectedCells.length}／2 格</p>
+                  </figure>
+                </Question>
               </div>
-              {rovPairAnswered ? (
-                <div className={`ship-match-status ${rovPairCorrect ? "correct" : "wrong"}`} role="status">
-                  {rovPairCorrect
-                    ? `配對正確：第${rovDrawNumber}號與沉船名稱吻合。`
-                    : `配對不符：請重新觀察第${rovDrawNumber}號的遺物線索。`}
-                </div>
-              ) : null}
               <Question title="靠近遺址時，正確的操作方式是？">
                 <Choice value={answers.rovSafety ?? ""} answer="保持距離、拍攝記錄、不碰撞遺物" options={["快速撞開泥沙找線索", "保持距離、拍攝記錄、不碰撞遺物", "用纜線勾起文物"]} onChange={(v) => update("rovSafety", v)} />
               </Question>
