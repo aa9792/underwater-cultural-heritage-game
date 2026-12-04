@@ -19,6 +19,7 @@ const zones = [
   ["將軍澳嶼｜沙紋與礁脊", 165, 25, 57, [2, 4]],
 ] as const;
 const R = Math.PI / 180;
+const underwaterStart = { x: 0, z: 0, depth: 17.6, yaw: 280 * R };
 const cells = ["A1", "A2", "A3", "B1", "B2", "B3"];
 const clues = [
   ["船板", "銅水龍頭"], ["舷窗框", "青花瓷碗"], ["玻璃杯", "磚瓦"],
@@ -55,7 +56,8 @@ type AxisBinding = { index: number; center: number; sign: number };
 const calibrationSteps = ["左搖桿往右", "左搖桿往前"];
 
 export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (zone: string) => void; recordKey?: string }) {
-  const [zone, setZone] = useState(-1);
+  const [zone, setZone] = useState(0);
+  const [audioRunning,setAudioRunning]=useState(false);
   const [mix,setMix]=useState(defaultMix);
   const [mode,setMode]=useState<"camera"|"sonar">("camera");
   const [range,setRange]=useState<SonarRange>(50);
@@ -70,16 +72,20 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
   sonarBindings.current=bindings;
   useEffect(()=>{
     setMix(readMix());
+    startAudio();
     return ()=>{audio.current?.dispose();audio.current=null;};
   },[]);
   function startAudio(){
-    if(!audio.current&&typeof AudioContext!=="undefined"){
-      try{audio.current=new AudioManager(readMix());}catch{/* Play remains available without audio. */}
-    }
+    try{
+      const manager=audio.current??(audio.current=new AudioManager(readMix()));
+      manager.onStateChange=()=>{if(audio.current===manager)setAudioRunning(manager.running);};
+      if(manager.running){setAudioRunning(true);return;}
+      void manager.resume().then(()=>{if(audio.current===manager)setAudioRunning(manager.running);}).catch(()=>{});
+    }catch{/* Play remains available without audio. */}
   }
   function updateMix(next:typeof defaultMix){
     setMix(next);
-    try{localStorage.setItem("rov-audio-v1",JSON.stringify(next));}catch{/* Session settings still apply. */}
+    try{localStorage.setItem("rov-audio-v2",JSON.stringify(next));}catch{/* Session settings still apply. */}
     startAudio();
     audio.current?.apply(next);
   }
@@ -101,7 +107,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
     setScan({echoes,range,heading:(Math.round(p.yaw*180/Math.PI)%360+360)%360,x:p.x,z:p.z,sequence:now});
   };
   const [light, setLight] = useState(false);
-  const [hud, setHud] = useState({ depth: 0, heading: 0, warning: "", pitch: 0, altitude: 0, hover: true, x: 0, z: 0 });
+  const [hud, setHud] = useState({ depth: underwaterStart.depth, heading: 280, warning: "", pitch: 0, altitude: 0, hover: true, x: 0, z: 0 });
   const [cameraError,setCameraError]=useState("");
   const [targetText,setTargetText]=useState("");
   const [hint, setHint] = useState(0);
@@ -125,7 +131,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
   const [controllerStatus, setControllerStatus] = useState("尚未讀到手把");
   const mapping = useRef<{ id: string; bindings: AxisBinding[] } | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const position = useRef<Position>({ x: 0, z: 0, depth: 0, yaw: 0 });
+  const position = useRef<Position>({...underwaterStart});
   const aim = useRef<{ cell: string; distance: number; clue?: string } | null>(null);
   const calibrationActive = useRef(false);
   const lamp = useRef(false);
@@ -174,7 +180,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
     setExplored([]);
     setCameraError("");
     setTargetText("");
-    position.current = { x: 0, z: 0, depth: 0, yaw: 0 };
+    position.current = {...underwaterStart};
     lamp.current = false;
     aim.current = null;
     setLight(false);
@@ -365,10 +371,10 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
   const goalBearing=(Math.atan2(goal.x-hud.x,goal.z-hud.z)/R+360)%360;
   const sweep=difficulty==="expert"?90:difficulty==="guided"?22.5:45;
 
-  return <section className="rov-simulator">
+  return <section className="rov-simulator" onPointerDownCapture={()=>{if(!audio.current?.running)startAudio();}} onKeyDownCapture={()=>{if(!audio.current?.running)startAudio();}}>
     <h2>船上 ROV 操控台</h2>
     {!area ? <>
-      <p>選擇探索區域。每次從水面出發，先看方位與深度提示，再下潛搜尋。</p>
+      <p>選擇探索區域。ROV 從水下懸停開始，可先確認方位與深度，再開始搜尋。</p>
       {!onComplete && <div className="rov-zones">
         <label>場景 Seed <input type="number" value={seed} min="0" max="99999" onChange={e=>setSeed(Math.max(0,Math.min(99999,Math.trunc(Number(e.target.value)||0))))} /></label>
         <label>線索數 <select value={clueCount} onChange={e=>setClueCount(Number(e.target.value))}>{[2,3,4].map(n=><option key={n}>{n}</option>)}</select></label>
@@ -407,6 +413,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
         </aside>
       </div>
       <p>{controllerStatus}</p>
+      {!audioRunning&&<button type="button" onClick={startAudio}>啟用 ROV 音效</button>}
       <details><summary>音效與聲納按鍵</summary>
         <label><input type="checkbox" checked={mix.musicEnabled} onChange={e=>updateMix({...mix,musicEnabled:e.target.checked})}/> 背景音樂</label>{" "}
         <label><input type="checkbox" checked={mix.muted} onChange={e=>updateMix({...mix,muted:e.target.checked})}/> 全部靜音</label>

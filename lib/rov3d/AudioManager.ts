@@ -1,11 +1,12 @@
-export const defaultMix={musicEnabled:true,music:.32,ambient:.45,effects:.55,muted:false};
+export const defaultMix={musicEnabled:true,music:.75,ambient:.45,effects:.55,muted:false};
 export type AudioMix=typeof defaultMix;
 export function readMix():AudioMix {
   try {
-    const saved=JSON.parse(localStorage.getItem("rov-audio-v1")??"{}");
-    const level=(key:"music"|"ambient"|"effects")=> typeof saved[key]==="number"?Math.max(0,Math.min(1,saved[key])):defaultMix[key];
+    const saved=JSON.parse(localStorage.getItem("rov-audio-v2")??"null");
+    const legacy=saved??JSON.parse(localStorage.getItem("rov-audio-v1")??"{}");
+    const level=(key:"music"|"ambient"|"effects")=> typeof legacy[key]==="number"&&(saved||key!=="music"||legacy[key]!==.32)?Math.max(0,Math.min(1,legacy[key])):defaultMix[key];
     return {music:level("music"),ambient:level("ambient"),effects:level("effects"),
-      musicEnabled:saved.musicEnabled!==false,muted:saved.muted===true};
+      musicEnabled:legacy.musicEnabled!==false,muted:legacy.muted===true};
   } catch {return defaultMix;}
 }
 
@@ -20,6 +21,7 @@ export class AudioManager {
   private readonly currentFilter=this.context.createBiquadFilter();
   constructor(mix:AudioMix){
     const c=this.context;
+    this.master.gain.value=0;
     this.master.connect(c.destination);
     [this.music,this.ambient,this.effects].forEach(g=>g.connect(this.master));
     // Original synthesized pad. Integer cycles share a seamless 16-second phrase.
@@ -28,8 +30,10 @@ export class AudioManager {
     const samples=music.getChannelData(0);
     for(let i=0;i<samples.length;i++){
       const t=i/c.sampleRate,u=t/duration;
-      samples[i]=([36.75,55.125,73.5,110.25].reduce((sum,h,j)=>
-        sum+Math.sin(2*Math.PI*h*t+Math.sin(2*Math.PI*u)*.4)*(.55+.35*Math.cos(2*Math.PI*u*(j%2+1)+j))/(j+2),0))*.12;
+      samples[i]=([110.25,165.375,220.5,261.625,330.75].reduce((sum,h,j)=>{
+        const phase=2*Math.PI*h*t+Math.sin(2*Math.PI*u)*.4;
+        return sum+(Math.sin(phase)+.22*Math.sin(phase*2))*(.62+.27*Math.cos(2*Math.PI*u*(j%2+1)+j))/(j+2);
+      },0))*.52;
     }
     const pad=c.createBufferSource();pad.buffer=music;pad.loop=true;pad.connect(this.music);pad.start();
     const water=c.createBuffer(1,c.sampleRate*4,c.sampleRate);
@@ -44,8 +48,12 @@ export class AudioManager {
     distant.connect(distantGain).connect(this.ambient);distant.start();
     this.motor.type="triangle";this.motor.frequency.value=40;this.motorGain.gain.value=.027;
     this.motor.connect(this.motorGain).connect(this.ambient);this.motor.start();
-    this.apply(mix);void c.resume().catch(()=>{});
+    this.apply(mix);
   }
+  get running(){return this.context.state==="running";}
+  get onStateChange(){return this.context.onstatechange;}
+  set onStateChange(listener: AudioContext["onstatechange"]){this.context.onstatechange=listener;}
+  resume(){return this.context.resume();}
   apply(mix:AudioMix) {
     const t=this.context.currentTime;
     this.master.gain.setTargetAtTime(mix.muted?0:.72,t,.07);
