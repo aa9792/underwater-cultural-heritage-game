@@ -1,5 +1,8 @@
 "use client";
 
+import { createRovWorld } from "../components/rov3d/RovWorld";
+import { floorDepth } from "../lib/rov3d/terrainGenerator";
+
 import { useEffect, useRef, useState } from "react";
 
 const zones = [
@@ -11,7 +14,8 @@ const zones = [
   ["將軍澳嶼｜沙紋與礁脊", 165, 25, 57, [2, 4]],
 ] as const;
 const R = Math.PI / 180;
-const voyageScale = 3.25;
+const surveyBearing = 0;
+const surveyDistance = 43;
 const cells = ["A1", "A2", "A3", "B1", "B2", "B3"];
 const clues = [
   ["船板", "銅水龍頭"], ["舷窗框", "青花瓷碗"], ["玻璃杯", "磚瓦"],
@@ -51,6 +55,8 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
   const [zone, setZone] = useState(-1);
   const [light, setLight] = useState(false);
   const [hud, setHud] = useState({ depth: 0, heading: 0, warning: "", pitch: 0, altitude: 0, hover: true, x: 0, z: 0 });
+  const [cameraError,setCameraError]=useState("");
+  const [targetText,setTargetText]=useState("");
   const [hint, setHint] = useState(0);
   const [message, setMessage] = useState("");
   const [shots, setShots] = useState<Shot[]>([]);
@@ -60,7 +66,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
   const mapping = useRef<{ id: string; bindings: AxisBinding[] } | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const position = useRef<Position>({ x: 0, z: 0, depth: 0, yaw: 0 });
-  const aim = useRef<{ cell: string; distance: number } | null>(null);
+  const aim = useRef<{ cell: string; distance: number; clue?: string } | null>(null);
   const calibrationActive = useRef(false);
   const lamp = useRef(false);
   const gamepadActions = useRef({ photo: false, light: false });
@@ -100,6 +106,8 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
   }
 
   function launch(index: number) {
+    setCameraError("");
+    setTargetText("");
     position.current = { x: 0, z: 0, depth: 0, yaw: 0 };
     lamp.current = false;
     aim.current = null;
@@ -118,13 +126,30 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
 
   photoAction.current = () => {
     if (!canvas.current) return;
-    const png = canvas.current.toDataURL("image/png");
+    const source=canvas.current;
+    const photo=document.createElement("canvas");
+    photo.width=source.width;
+    photo.height=source.height;
+    const ink=photo.getContext("2d");
+    if(!ink)return;
+    ink.drawImage(source,0,0);
+    ink.fillStyle="#092130";
+    ink.fillRect(0,photo.height-38,photo.width,38);
+    const pose=position.current;
+    const heading=(Math.round(pose.yaw/R)%360+360)%360;
+    const target=aim.current;
+    const evidenceLabel=target&&target.distance>=2&&target.distance<=9
+      ? ` · 探方 ${target.cell} · ${target.clue ?? ""} · 北排 A / 南排 B` : "";
+    ink.font="16px sans-serif";
+    ink.fillStyle="#e4f8fa";
+    ink.fillText(`區域 ${zone+1} · 深度 ${pose.depth.toFixed(1)} m · 航向 ${heading}°${evidenceLabel}`,14,photo.height-13);
+    const png = photo.toDataURL("image/png");
     setLatestPhoto(png);
     const save = (cell: string) => {
       if (!recordKey) return;
       try {
         const prior = readRovPhotos(recordKey);
-        const entry = { cell, zone: zone + 1, png: canvas.current!.toDataURL("image/jpeg", .72) };
+        const entry = { cell, zone: zone + 1, png: photo.toDataURL("image/jpeg", .72) };
         localStorage.setItem(recordKey, JSON.stringify([entry, ...prior.filter(p => p.cell !== cell || p.zone !== entry.zone)].slice(0, 8)));
       } catch {
         return false;
@@ -133,7 +158,6 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
     };
     const saved = save("航拍");
     if (!lamp.current) { setMessage("已拍照。請打開探照燈，再拍攝探方證據。"); return; }
-    const target = aim.current;
     if (!target || target.distance > 9) { setMessage("已拍照。探方太遠或未對準，請慢速靠近，把有文物的格子移到準星中央。"); return; }
     if (target.distance < 2) { setMessage("已拍照。距離太近，請後退並保留完整格位。"); return; }
     if (shots.some(shot => shot.cell === target.cell)) { setMessage("已拍照。這一格已記錄，請尋找另一格文物。"); return; }
@@ -146,17 +170,15 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
   useEffect(() => {
     if (!area || !canvas.current) return;
     const surface = canvas.current;
-    const context = surface.getContext("2d");
-    if (!context) return;
-    const ctx: CanvasRenderingContext2D = context;
-    const scenery = new Image();
-    scenery.src = `/rov-scenery/${zone % 5 + 1}.png`;
-    let seabed: CanvasPattern | null = null;
-    const [landscape, bearing, depth, originalRange, evidence] = area;
-    const range = originalRange * voyageScale;
-    const wx = Math.sin(bearing * R) * range;
-    const wz = Math.cos(bearing * R) * range;
-    const bed = (x: number, z: number) => 32.2 + (depth-24)*.035 + Math.sin(x * .14 + zone) * .65 + Math.cos(z * .11) * .35;
+    const evidence = area[4];
+    let world: ReturnType<typeof createRovWorld>;
+    try {
+      world = createRovWorld(surface,zone,evidence,clues[zone]);
+    } catch {
+      setCameraError("無法啟動 3D 畫面。請在支援 WebGL 2 的瀏覽器開啟，並確認已啟用硬體加速。");
+      return;
+    }
+    const bed = (x:number,z:number) => floorDepth(x,z,zone);
     let frame = 0;
     let last = 0;
     let report = 0;
@@ -187,19 +209,17 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       const pitch = Math.max(-.18, Math.min(.38, .17 + (driving && !profile ? axis(2) : 0) * .22));
       const hover = !yaw && !thrust && !dive;
       p.yaw += Math.max(-1, Math.min(1, yaw)) * dt * 1.35;
-      const nx = p.x + Math.sin(p.yaw) * Math.max(-1, Math.min(1, thrust)) * dt * 4.6;
-      const nz = p.z + Math.cos(p.yaw) * Math.max(-1, Math.min(1, thrust)) * dt * 4.6;
+      const nx = Math.max(-49,Math.min(49,p.x + Math.sin(p.yaw) * Math.max(-1, Math.min(1, thrust)) * dt * 4.6));
+      const nz = Math.max(-7,Math.min(91,p.z + Math.cos(p.yaw) * Math.max(-1, Math.min(1, thrust)) * dt * 4.6));
       const nd = Math.max(0, p.depth + Math.max(-1, Math.min(1, dive)) * dt * 2.8);
-      const obstacles = (x: number, z: number, d: number) => Math.min(
-        Math.max(Math.hypot(x-wx,z-wz)-5, bed(wx,wz)-d-4),
-      );
+      const obstacles = world.clearance;
       const clearance = obstacles(p.x,p.z,p.depth);
       const nextClearance = obstacles(nx,nz,nd);
       const floorContact = nd > bed(nx,nz)-.8 && (dive > 0 || !!thrust);
       const objectContact = nextClearance < .65 && nextClearance < clearance && (!!thrust || dive > 0);
       const fish = Array.from({ length: 22 }, (_, j) => {
         const t = time * .001 + j * .19;
-        return { x: wx*.65 + Math.sin(t*.31+j*.8)*24, z: wz*.65 + Math.cos(t*.29+j*.8)*24, y: 24 + Math.sin(t+j)*3 + j%5 };
+        return { x: Math.sin(t*.31+j*.8)*24, z: 29 + Math.cos(t*.29+j*.8)*24, y: 24 + Math.sin(t+j)*3 + j%5 };
       });
       const fishContact = fish.some(f => Math.hypot(f.x-nx, f.z-nz, f.y-nd) < 1.05);
       const hit = floorContact || objectContact || fishContact;
@@ -218,144 +238,12 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       const warning = time < impactUntil ? fishImpact ? "碰到魚群！停止推進，等魚游開" : "碰撞！停止推進，後退或上浮" : gap < 2.7 ? "海床太近，請上浮" : clearance < 2.8 ? "靠近礁石或船體，請減速" : "";
       if (time - report > 100) {
         setHud({depth:p.depth, heading, warning, pitch:Math.round(pitch/R), altitude:gap, hover, x:p.x, z:p.z});
+        const aimTarget=aim.current;
+        setTargetText(aimTarget ? `${aimTarget.cell} · ${aimTarget.distance.toFixed(1)} m${aimTarget.distance<=9&&aimTarget.clue ? " · "+aimTarget.clue : ""}` : "");
         setControllerStatus(pad ? `手把已連線${profile ? "｜已校正" : ""} · 前後 ${Math.round(thrust*100)}% · 升降 ${Math.round(dive*100)}%` : "尚未讀到手把");
         report = time;
       }
-      const W = surface.width, H = surface.height;
-      const lit = lamp.current;
-      const gradient = ctx.createLinearGradient(0,0,0,H);
-      gradient.addColorStop(0,p.depth < 1 ? "#65b5c6" : lit ? "#124664" : "#102e46");
-      gradient.addColorStop(1,"#020f1b");
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0,0,W,H);
-      const wreckDistance = Math.hypot(p.x-wx,p.z-wz);
-      const siteBlend = Math.max(0, Math.min(1, (24-wreckDistance)/14)) *
-        Math.max(0, Math.min(1, (p.depth-20)/8));
-      if (siteBlend && scenery.complete && scenery.naturalWidth) {
-        const iw = scenery.naturalWidth, ih = scenery.naturalHeight;
-        const relative = Math.atan2(Math.sin(p.yaw-bearing*R), Math.cos(p.yaw-bearing*R));
-        const center = ((.64 + relative/(2*Math.PI))%1+1)%1;
-        const span = .23 + Math.min(wreckDistance,24)*.005;
-        const start = ((center-span/2+1)%1)*iw;
-        const first = Math.min(iw-start,span*iw);
-        const width = W*first/(span*iw);
-        const near = Math.max(0,Math.min(1,(36-Math.hypot(p.x-wx,p.z-wz))/16));
-        const submerged = Math.max(0,Math.min(1,p.depth/25));
-        const cropY = ih*(.04+submerged*.16);
-        const cropHeight = ih*(.34+submerged*.45);
-        ctx.globalAlpha = siteBlend*submerged*(.55 + .45*near)*(lit ? 1 : .77);
-        ctx.drawImage(scenery,start,cropY,first,cropHeight,0,0,width,H);
-        if(width<W-.01) ctx.drawImage(scenery,0,cropY,span*iw-first,cropHeight,width,0,W-width,H);
-        ctx.globalAlpha = 1;
-      }
-      const project = (x: number,y: number,z: number) => {
-        const dx=x-p.x,dz=z-p.z,dy=y-p.depth;
-        const forward=dx*Math.sin(p.yaw)+dz*Math.cos(p.yaw);
-        const v=forward*Math.cos(pitch)+dy*Math.sin(pitch);
-        if(v<.28) return null;
-        return {x:W/2+(dx*Math.cos(p.yaw)-dz*Math.sin(p.yaw))*560/v,y:H/2+(dy*Math.cos(pitch)-forward*Math.sin(pitch))*560/v,v};
-      };
-      const objects: { v:number; draw:()=>void }[] = [];
-      // Project a continuous floor texture in world coordinates.
-      if (!seabed && scenery.complete && scenery.naturalWidth) {
-        const texture = document.createElement("canvas");
-        texture.width = texture.height = 512;
-        const brush = texture.getContext("2d");
-        if (brush) {
-          for (let row = 0; row < 2; row++) for (let col = 0; col < 2; col++) {
-            brush.save();
-            brush.translate(col * 512, row * 512);
-            brush.scale(col ? -1 : 1, row ? -1 : 1);
-            brush.drawImage(scenery, scenery.naturalWidth*.045, scenery.naturalHeight*.66,
-              scenery.naturalWidth*.24, scenery.naturalHeight*.27, 0, 0, 256, 256);
-            brush.restore();
-          }
-          seabed = ctx.createPattern(texture, "repeat");
-        }
-      }
-      if (seabed && siteBlend < 1) {
-        const height = Math.max(.8, 32.2-p.depth);
-        const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
-        const horizon = H/2-560*Math.tan(pitch);
-        ctx.fillStyle = seabed;
-        for (let row = Math.max(0, Math.ceil(horizon)); row < H; row += 2) {
-          const vertical = (row+1-H/2)/560;
-          const slope = Math.sin(pitch)+vertical*Math.cos(pitch);
-          if (slope <= 0) continue;
-          const ray = height/slope;
-          const forward = ray*(Math.cos(pitch)-vertical*Math.sin(pitch));
-          const pixels = 560*16/(512*ray);
-          const x = p.x+sin*forward, z = p.z+cos*forward;
-          const along = (x*cos-z*sin)*32;
-          const across = (x*sin+z*cos)*32;
-          seabed.setTransform(new DOMMatrix([
-            pixels*cos, pixels*sin, -pixels*sin, pixels*cos,
-            W/2-pixels*along, row+1-pixels*across,
-          ]));
-          ctx.globalAlpha = (1-siteBlend)*(lit?.96:.74)*Math.exp(-forward/(lit?52:30));
-          ctx.fillRect(0,row,W,2);
-        }
-        ctx.globalAlpha = 1;
-      }
-      function polygon(points: [number,number,number][], color: string, edge?: string) {
-        const vertices=points.map(([x,y,z])=>project(x,y,z));
-        if(vertices.some(v=>!v)) return;
-        const valid=vertices as NonNullable<ReturnType<typeof project>>[];
-        const v=valid.reduce((sum,q)=>sum+q.v,0)/valid.length;
-        if(v>(lit?42:23)) return;
-        objects.push({v,draw:()=>{
-          ctx.globalAlpha=Math.max(.08,1-v/(lit?48:26));
-          ctx.beginPath(); valid.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.closePath();
-          ctx.fillStyle=color;ctx.fill();
-          if(edge){ctx.strokeStyle=edge;ctx.lineWidth=2;ctx.stroke();}
-        }});
-      }
-      let best: { cell:string; distance:number; score:number } | null=null;
-      cells.forEach((cell,index)=>{
-        const x=wx+5+(index%3)*2,z=wz+4-Math.floor(index/3)*2,d=bed(x+1,z+1)-.07;
-        if (lit) polygon([[x,d,z],[x+2,d,z],[x+2,d,z+2],[x,d,z+2]],"transparent","#f2cd74");
-        const q=project(x+1,d,z+1);
-        const clueIndex=evidence.findIndex(n=>n===index);
-        const hasEvidence=clueIndex>=0;
-        if(!q||q.v>17||!lit)return;
-        objects.push({v:q.v-.06,draw:()=>{
-          ctx.globalAlpha=Math.max(.25,1-q.v/23);
-          if(hasEvidence){ctx.fillStyle="#cb8b60";ctx.beginPath();ctx.ellipse(q.x,q.y,Math.min(34,80/q.v),Math.min(18,40/q.v),-.25,0,Math.PI*2);ctx.fill();}
-          ctx.fillStyle="#fff1a9";ctx.font="bold 16px sans-serif";ctx.textAlign="center";ctx.fillText(cell,q.x,q.y+18);
-          if(hasEvidence&&q.v<9)ctx.fillText(clues[zone][clueIndex],q.x,q.y-12);
-        }});
-        const score=Math.hypot(q.x-W/2,q.y-H/2);
-        if(hasEvidence&&score<95&&(!best||score<best.score)) best={cell,distance:Math.hypot(x+1-p.x,d-p.depth,z+1-p.z),score};
-      });
-      aim.current=best;
-      const north=project(wx+8,bed(wx+8,wz+7)-.12,wz+7);
-      if(north&&north.v<18&&lit) objects.push({v:north.v-.1,draw:()=>{ctx.globalAlpha=1;ctx.fillStyle="#fff4a2";ctx.font="bold 21px sans-serif";ctx.textAlign="center";ctx.fillText("↑ N",north.x,north.y);}});
-      for(const f of fish){
-        const q=project(f.x,f.y,f.z);
-        if(!q||q.v>20)continue;
-        objects.push({v:q.v,draw:()=>{
-          const size=Math.min(25,50/q.v);
-          ctx.globalAlpha=.45;ctx.fillStyle="#83b6b9";
-          ctx.beginPath();ctx.ellipse(q.x,q.y,size,size*.32,0,0,Math.PI*2);ctx.fill();
-          ctx.beginPath();ctx.moveTo(q.x-size*.6,q.y);ctx.lineTo(q.x-size*1.5,q.y-size*.48);ctx.lineTo(q.x-size*1.5,q.y+size*.48);ctx.fill();
-        }});
-      }
-      objects.sort((a,b)=>b.v-a.v).forEach(o=>o.draw());
-      ctx.globalAlpha=1;
-      for(let j=0;j<64;j++){
-        const x=(j*149.23+Math.sin(time*.0002+j)*36+W)%W;
-        const y=(j*73.31+time*.009)%H;
-        ctx.globalAlpha=(lit?.19:.08)*(1-Math.abs(x-W/2)/W);
-        ctx.fillStyle="#d1f5ed";ctx.fillRect(x,y,j%7===0?2:1,1);
-      }
-      ctx.globalAlpha=1;
-      const vignette=ctx.createRadialGradient(W/2,H/2,55,W/2,H/2,W*.56);
-      vignette.addColorStop(0,"transparent");vignette.addColorStop(1,lit?"#020b17b0":"#010816ee");
-      ctx.fillStyle=vignette;ctx.fillRect(0,0,W,H);
-      ctx.fillStyle="#c7edef";ctx.font="16px monospace";ctx.textAlign="left";
-      ctx.fillText(landscape+"  "+p.depth.toFixed(1)+" m  "+String(heading).padStart(3,"0")+"°",20,28);
-      ctx.textAlign="center";ctx.fillText("＋",W/2,H/2+6);
-      if(best){const target=best as {cell:string;distance:number};ctx.fillText(target.cell+" · "+target.distance.toFixed(1)+" m",W/2,H/2+37);}
+      aim.current=world.render(p,pitch,lamp.current,fish,time);
       const actions={photo:!!pad?.buttons[0]?.pressed,light:!!pad?.buttons[1]?.pressed};
       if(driving&&actions.photo&&!gamepadActions.current.photo)photoAction.current();
       if(driving&&actions.light&&!gamepadActions.current.light)toggleLight();
@@ -365,6 +253,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
     frame=requestAnimationFrame(shot);
     return ()=>{
       cancelAnimationFrame(frame);
+      world.dispose();
     };
   }, [area,zone]);
 
@@ -372,16 +261,19 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
     <h2>船上 ROV 操控台</h2>
     {!area ? <>
       <p>選擇探索區域。每次從水面出發，先看方位與深度提示，再下潛搜尋。</p>
-      <div className="rov-zones">{zones.map(([name],i)=><button type="button" key={name} onClick={()=>launch(i)}>區域 {i+1}｜{name}</button>)}</div>
+      <div className="rov-zones">{zones.map(([name],i)=><button type="button" key={name} onClick={()=>launch(i)}>區域 {i+1}｜{i===0 ? "東北角岩礁｜3D 教學場景" : name}</button>)}</div>
+      <p>東北角場景為教學模擬，文物判讀仍依各區原有的題組。</p>
     </> : <>
       <div className={`rov-monitor rov-console ${hud.warning.startsWith("碰撞") ? "rov-impact" : ""}`}>
         <div className="rov-camera">
           <canvas ref={canvas} width={960} height={520} aria-label="ROV 即時水下影像" />
+          <span className="rov-3d-reticle" aria-hidden="true">＋{targetText && <small>{targetText}</small>}</span>
+          {cameraError && <p className="rov-warning" role="alert">{cameraError}</p>}
           <span className="rov-camera-label">水下影像 · CAM 01</span>
           {hud.warning && <strong className="rov-warning" role="alert">{hud.warning}</strong>}
         </div>
         <aside className="rov-instruments" aria-label="航行儀表">
-          <RovNavigation x={hud.x} z={hud.z} heading={hud.heading} bearing={area[1]} distance={area[3]*voyageScale} hint={hint} />
+          <RovNavigation x={hud.x} z={hud.z} heading={hud.heading} bearing={surveyBearing} distance={surveyDistance} hint={hint} />
           <dl><div><dt>水深</dt><dd>{hud.depth.toFixed(1)} m</dd></div><div><dt>距海床</dt><dd>{hud.altitude.toFixed(1)} m</dd></div></dl>
           <div className="rov-compass" aria-label={`方位 ${hud.heading} 度`}>
             <div className="rov-compass-ring" style={{ transform: `rotate(${-hud.heading}deg)` }}>
@@ -397,7 +289,7 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       <button type="button" onClick={calibrate}>{calibration ? "記錄這個方向" : "手把校正"}</button>
       {calibration ? <p role="status">請把「{calibrationSteps[calibration.bindings.length]}」推到底並保持，再用滑鼠點上方按鈕。</p> : <p>開始校正前，先放開兩支搖桿和扳機。</p>}
       <p>左搖桿航行與轉向，LT 下潛、RT 上浮。放開左搖桿和扳機即可定點懸停。A 拍照，B 開關燈。</p>
-      <p>提示：{hint===0?`沿 ${Math.round(area[1]/45)*45}° 附近扇形搜尋，先下潛至約 25 m。`:hint===1?`以投放點為起點，搜索 ${area[1]}° 附近、離投放點約 ${Math.round(area[3]*voyageScale/10)*10} m 的海床。`:"找到船體後，沿外側搜尋金色探方。開燈並將有文物的格子置於準星中央，保持適當距離拍照。"}</p>
+      <p>提示：{hint===0 ? "向北搜尋，先下潛到約 25 公尺。" : hint===1 ? "沉船位於投放點以北約 43 公尺。" : "到船尾以南找白色探方。開燈，將探方線索移到準星中央再拍照。"}</p>
       <button type="button" onClick={()=>setHint(Math.min(2,hint+1))}>下一個提示</button>{" "}
       <button type="button" onClick={()=>{if(window.confirm("返回區域選擇？本次尚未下載的照片會清除。"))setZone(-1);}}>返回區域選擇</button>
       <p role="status">{message || "從水面下潛，搜尋沉船與兩格文物線索。"}</p>
