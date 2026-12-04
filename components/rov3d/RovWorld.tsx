@@ -5,13 +5,13 @@ import { generateScene } from "../../lib/rov3d/sceneGenerator";
 export type Pose = { x:number; z:number; depth:number; yaw:number };
 export type Fish = { position:T.Vector3; size:number; yaw:number; phase:number };
 
-export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:readonly number[], clues:readonly string[], modelUrl?:string) {
+export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:readonly number[], clues:readonly string[], modelUrl?:string, clueCount=4) {
   const renderer=new T.WebGLRenderer({canvas, antialias:true, preserveDrawingBuffer:true, powerPreference:"high-performance"});
   renderer.setPixelRatio(1);
   renderer.setSize(960,520,false);
   renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.toneMapping=T.ACESFilmicToneMapping;
-  const {scene,cells,colliders}=generateScene(zone,evidence,clues);
+  const {scene,cells,colliders,trail,layout,ground}=generateScene(zone,evidence,clues,clueCount);
   const map=new T.Group();
   // Navigation coordinates increase northward. WebGL camera looks down -Z.
   for(const item of [...scene.children]) map.add(item);
@@ -33,8 +33,8 @@ export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:
     scene.add(sign);
   }
   for(const cell of cells)marker(cell.cell,cell.x-.30,cell.y+.11,cell.z-.28,.32);
-  marker("N ↑",0,-28.98,33.15,.62);
-  const camera=new T.PerspectiveCamera(56,960/520,.12,95);
+  marker("N ↑",layout.dx,-28.98,33.15+layout.dz,.62);
+  const camera=new T.PerspectiveCamera(56,960/520,.12,165);
   const target=new T.Vector3();
   const lamp=new T.SpotLight("#d8eee7",220,29,.44,.62,1.65);
   scene.add(lamp,lamp.target);
@@ -55,9 +55,9 @@ export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:
   map.add(school,tails,fins);
   const dust=new Float32Array(450*3);
   for(let i=0;i<dust.length;i+=3) {
-    dust[i]=Math.sin(i*73.71)*48;
+    dust[i]=Math.sin(i*73.71)*104;
     dust[i+1]=-30*(.5+.5*Math.sin(i*12.39));
-    dust[i+2]=42+Math.cos(i*41.33)*48;
+    dust[i+2]=Math.cos(i*41.33)*104;
   }
   const particles=new T.Points(new T.BufferGeometry().setAttribute("position",new T.BufferAttribute(dust,3)),
     new T.PointsMaterial({color:"#b7d6cb",size:.034,transparent:true,opacity:.47,depthWrite:false}));
@@ -67,6 +67,16 @@ export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:
   const point=new T.Vector3();
   const tailOffset=new T.Vector3();
   const raycaster=new T.Raycaster();
+  const travelRay=new T.Raycaster();
+  map.updateMatrixWorld(true);
+  const solidMeshes=map.children.filter(object=>object instanceof T.Mesh && object!==ground && !(object instanceof T.InstancedMesh) && !(object.material instanceof T.ShaderMaterial));
+  const rocks=map.children.find(object=>object instanceof T.InstancedMesh) as T.InstancedMesh|undefined;
+  const rockMatrix=new T.Matrix4();
+  const rockPosition=new T.Vector3(),rockScale=new T.Vector3(),rockRotation=new T.Quaternion();
+  const rockTests=Array.from({length:145},(_,index)=>{
+    rocks?.getMatrixAt(index,rockMatrix);rockMatrix.decompose(rockPosition,rockRotation,rockScale);
+    return {position:rockPosition.clone().add(rocks?.position??new T.Vector3()),scale:rockScale.clone()};
+  });
   let disposed=false;
   const background=new T.Color();
   const shallow=new T.Color("#337384"),deep=new T.Color("#0b3440");
@@ -93,6 +103,43 @@ export function createRovWorld(canvas: HTMLCanvasElement, zone:number, evidence:
     },undefined,()=>{ /* The built-in scene remains playable if an optional model fails. */ });
   }
   return {
+    layout,trail,
+    floor(x:number,z:number) {
+      const divisions=176,size=248;
+      const fx=T.MathUtils.clamp((x+size/2)/size*divisions,0,divisions-.0001);
+      const fz=T.MathUtils.clamp((z+size/2)/size*divisions,0,divisions-.0001);
+      const col=Math.floor(fx),row=Math.floor(fz),u=fx-col,v=fz-row;
+      const vertices=ground.geometry.attributes.position;
+      const a=row*(divisions+1)+col,b=a+divisions+1;
+      const h=-vertices.getY(a),r=-vertices.getY(a+1),d=-vertices.getY(b),dr=-vertices.getY(b+1);
+      return u+v<=1?h+(r-h)*u+(d-h)*v:dr+(d-dr)*(1-u)+(r-dr)*(1-v);
+    },
+    blocks(from:Pose,x:number,z:number,depth:number) {
+      const dx=x-from.x,dz=z-from.z,dy=from.depth-depth;
+      const length=Math.hypot(dx,dz,dy);
+      if(length<.0001)return false;
+      for(const rock of rockTests){
+        const r=rock.position,s=rock.scale;
+        const gap=(a:number,b:number,c:number)=>Math.hypot((a-r.x)/(s.x+.24),(b-r.y)/(s.y+.24),(c-r.z)/(s.z+.24));
+        if(gap(x,-depth,z)<1&&gap(x,-depth,z)<gap(from.x,-from.depth,from.z))return true;
+      }
+      travelRay.ray.origin.set(from.x,-from.depth,-from.z);
+      travelRay.ray.direction.set(dx,dy,-dz).normalize();
+      travelRay.far=length+.28;
+      return travelRay.intersectObjects(solidMeshes,false).length>0;
+    },
+    observe(index:number) {
+      const clue=trail[index];
+      sample.set(clue?.x??layout.x,clue?.y??-27.5,-(clue?.z??layout.z));
+      const distance=sample.distanceTo(camera.position);
+      if(distance>(clue?12:21))return false;
+      point.copy(sample).project(camera);
+      if(Math.abs(point.x)>.65||Math.abs(point.y)>.72||point.z< -1||point.z>1)return false;
+      travelRay.ray.origin.copy(camera.position);
+      travelRay.ray.direction.copy(sample).sub(camera.position).normalize();
+      travelRay.far=Math.max(0,distance-(clue?.85:5));
+      return travelRay.intersectObjects([ground,...solidMeshes],false).length===0;
+    },
     clearance(x:number,z:number,depth:number) {
       point.set(x,-depth,z);
       let nearest=Infinity;

@@ -1,18 +1,22 @@
 import * as T from "three";
 import { floorDepth, randomSequence, terrain } from "./terrainGenerator";
+import { trailFor, wreckLayout } from "./exploration";
 
 export type SurveyCell = { cell: string; x: number; y: number; z: number; clue?: string };
 export const wreckCenter = { x: 0, z: 43 };
 export const gridNorth = { x: 0, z: 32 };
 
-export function generateScene(seed: number, evidence: readonly number[], clues: readonly string[]) {
+export function generateScene(seed: number, evidence: readonly number[], clues: readonly string[], clueCount=4) {
   const scene = new T.Scene();
   scene.background = new T.Color("#0d4251");
-  scene.fog = new T.FogExp2("#0d4251",.035);
+  scene.fog = new T.FogExp2("#0d4251",.023);
   scene.add(new T.HemisphereLight("#9bd5d6","#2a3028",1.55));
   const sun = new T.DirectionalLight("#86c8ce",1.6);
   sun.position.set(-20,35,14);
-  scene.add(sun,terrain(seed));
+  const ground=terrain(seed);
+  scene.add(sun,ground);
+  const layout=wreckLayout(seed);
+  const localDepth=(x:number,z:number)=>floorDepth(x+layout.dx,z+layout.dz,seed);
   const rng = randomSequence(49+seed);
   const colliders: T.Box3[] = [];
   const steel = new T.MeshStandardMaterial({color:"#674332",metalness:.48,roughness:.84});
@@ -59,7 +63,7 @@ export function generateScene(seed: number, evidence: readonly number[], clues: 
     if(solid) colliders.push(new T.Box3().setFromCenterAndSize(mesh.position,new T.Vector3(w,h,l)));
     return mesh;
   }
-  const base = -floorDepth(0,43,seed);
+  const base = -localDepth(0,43);
   const halfBeam=(u:number)=>.13+3.7*Math.pow(Math.max(0,Math.sin(Math.PI*u)),.63);
   const deckHeight=(u:number)=>2.45+.65*Math.pow(Math.abs(u-.48)*2,2);
   const surface=(u:number,a:number)=>new T.Vector3(
@@ -128,20 +132,20 @@ export function generateScene(seed: number, evidence: readonly number[], clues: 
   eye.position.copy(anchor[0]);scene.add(eye);
   const stoneGeometry=new T.IcosahedronGeometry(1,1);
   const rockMaterial=new T.MeshStandardMaterial({color:"#5f665d",roughness:.93});
-  const stones=new T.InstancedMesh(stoneGeometry,rockMaterial,470);
+  const stones=new T.InstancedMesh(stoneGeometry,rockMaterial,1020);
   const dummy=new T.Object3D();
-  for(let i=0;i<470;i++) {
-    let x=rng()*96-48, z=rng()*96-6;
+  for(let i=0;i<1020;i++) {
+    let x=rng()*198-99-layout.dx, z=rng()*198-99-layout.dz;
     if(Math.abs(x)<7&&z>28&&z<57) x+=x<0?-8:8;
-    const size=i<58?.5+rng()*1.3:.035+rng()*.21;
-    const y=-floorDepth(x,z,seed)+size*.24;
+    const size=i<145?.65+rng()*3.8:.045+rng()*.42;
+    const y=-localDepth(x,z)+size*.24;
     dummy.position.set(x,y,z);
     dummy.scale.set(size,size*.68,size*.84);
     dummy.rotation.set(.4,rng()*6,.45);
     dummy.updateMatrix();
     stones.setMatrixAt(i,dummy.matrix);
     stones.setColorAt(i,new T.Color().setRGB(.61+rng()*.36,.64+rng()*.35,.60+rng()*.32));
-    if(i<58) colliders.push(new T.Box3().setFromCenterAndSize(dummy.position,new T.Vector3(size*1.45,size*1.22,size*1.28)));
+    if(i<145) colliders.push(new T.Box3().setFromCenterAndSize(dummy.position,new T.Vector3(size*1.45,size*1.22,size*1.28)));
   }
   scene.add(stones);
   const plants=new T.InstancedMesh(
@@ -156,9 +160,9 @@ export function generateScene(seed: number, evidence: readonly number[], clues: 
   const benthos=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),
     new T.MeshStandardMaterial({color:"#a08f76",roughness:.95}),180);
   for(let i=0;i<180;i++){
-    let x=rng()*90-45, z=rng()*90-3;
+    let x=rng()*190-95-layout.dx, z=rng()*190-95-layout.dz;
     if(Math.abs(x)<6&&z>27&&z<56)x+=x<0?-7:7;
-    const d=-floorDepth(x,z,seed);
+    const d=-localDepth(x,z);
     dummy.position.set(x,d+rng()*.052,z);
     dummy.rotation.set(rng()*.7,rng()*Math.PI*2,rng()*.45);
     const size=.07+rng()*.23;
@@ -182,7 +186,7 @@ export function generateScene(seed: number, evidence: readonly number[], clues: 
   shadow.position.set(0,base+.12,43);shadow.scale.set(5.7,1,11.2);scene.add(shadow);
   for(let i=0;i<12;i++) {
     const x=6+rng()*7, z=36+rng()*13;
-    box(.22,.16,1+rng()*2,x,-floorDepth(x,z,seed)+.09,z,rust,true).rotation.y=rng()*6;
+    box(.22,.16,1+rng()*2,x,-localDepth(x,z)+.09,z,rust,true).rotation.y=rng()*6;
   }
   const ropePoints=Array.from({length:17},(_,i)=>new T.Vector3(-7+i*.36,-29.35+Math.sin(i*.67)*.17,35+Math.sin(i*.39)*.6));
   const rope = new T.TubeGeometry(new T.CatmullRomCurve3(ropePoints),32,.036,5,false);
@@ -200,7 +204,7 @@ export function generateScene(seed: number, evidence: readonly number[], clues: 
   for(let i=0;i<4;i++) box(.034,.035,2,i-1.5,gy,32,frame);
   for(let i=0;i<3;i++) box(3,.035,.034,0,gy,31+i,frame);
   for(const x of [-1.5,-.5,.5,1.5])for(const z of [31,32,33]){
-    const bottom=-floorDepth(x,z,seed);
+    const bottom=-localDepth(x,z);
     box(.043,gy-bottom+.10,.043,x,(gy+bottom+.10)/2,z,rust);
   }
   for(let i=0;i<6;i++) {
@@ -217,5 +221,21 @@ export function generateScene(seed: number, evidence: readonly number[], clues: 
       scene.add(find);
     }
   }
-  return {scene,cells,colliders};
+  const shift=new T.Vector3(layout.dx,0,layout.dz);
+  for(const object of scene.children) {
+    if(object!==ground&&object!==sun&&!(object instanceof T.HemisphereLight)) object.position.add(shift);
+  }
+  colliders.forEach(box=>box.translate(shift));
+  cells.forEach(cell=>{cell.x+=layout.dx;cell.z+=layout.dz;});
+  const trail=trailFor(seed,clueCount).map((item,index)=>{
+    const y=-floorDepth(item.x,item.z,seed)+.24;
+    const shape=index===2 ? new T.TorusGeometry(.56,.13,7,18).rotateX(Math.PI/2)
+      : index===1 ? new T.CylinderGeometry(.15,.23,2.2,7).rotateZ(Math.PI/2)
+      : new T.IcosahedronGeometry(.48+index*.25,0).scale(1,.46,1.5);
+    const mesh=new T.Mesh(shape,index===2?artifact:index===1?wood:rust);
+    mesh.position.set(item.x,y,item.z);mesh.rotation.y=index*.97;
+    scene.add(mesh);
+    return {...item,y};
+  });
+  return {scene,cells,colliders,trail,layout,ground};
 }

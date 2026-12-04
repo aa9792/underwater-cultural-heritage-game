@@ -5,22 +5,28 @@ import { Raycaster, Vector3 } from "three";
 
 const hook = registerHooks({
   resolve(specifier, context, nextResolve) {
-    return nextResolve(specifier === "./terrainGenerator" ? "./terrainGenerator.ts" : specifier, context);
+    return nextResolve(["./terrainGenerator","./exploration"].includes(specifier) ? specifier+".ts" : specifier, context);
   },
 });
 const { generateScene } = await import("../lib/rov3d/sceneGenerator.ts");
 const { floorDepth } = await import("../lib/rov3d/terrainGenerator.ts");
+const { wreckLayout } = await import("../lib/rov3d/exploration.ts");
 hook.deregister();
 
-test("builds a 100 m survey area around a 30 m floor and a six-cell stern grid", () => {
-  const { scene, cells, colliders } = generateScene(0, [1, 4], ["木板", "銅件"]);
-  assert.equal(scene.children.find(object => object.geometry?.type === "PlaneGeometry").geometry.parameters.width, 100);
-  assert.ok(Math.abs(floorDepth(0, 0, 0) - 30) < 1);
+test("covers the 200 m survey area with a continuous slope and six-cell stern grid", () => {
+  const { ground, layout, trail, cells, colliders } = generateScene(0, [1, 4], ["木板", "銅件"]);
+  assert.ok(ground.geometry.parameters.width > 200);
+  assert.ok(layout.distance >= 80 && layout.distance <= 120);
+  assert.notDeepEqual(wreckLayout(0),wreckLayout(1));
+  assert.equal(trail.length,4);
+  assert.ok(floorDepth(99,0,0)>floorDepth(117,0,0));
+  for(let z=-100;z<=100;z+=5) for(let x=-100;x<=100;x+=5)
+    assert.ok(Math.abs(floorDepth(x,z,0)-floorDepth(x+.01,z,0))<.1);
   assert.deepEqual(cells.map(cell => cell.cell), ["A1", "A2", "A3", "B1", "B2", "B3"]);
   assert.deepEqual(cells.filter(cell => cell.clue).map(cell => cell.cell), ["A2", "B2"]);
   assert.equal(cells[1].x - cells[0].x, 1);
   assert.equal(cells[0].z - cells[3].z, 1);
-  assert.ok(colliders.some(box => box.containsPoint(new Vector3(0, -29, 43))));
+  assert.ok(colliders.some(box => box.containsPoint(new Vector3(layout.x,-29,layout.z))));
   assert.ok(colliders.every(box => !box.containsPoint(new Vector3(0, 0, 0))));
 });
 

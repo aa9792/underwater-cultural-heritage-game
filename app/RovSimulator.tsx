@@ -1,7 +1,7 @@
 "use client";
 
 import { createRovWorld } from "../components/rov3d/RovWorld";
-import { floorDepth } from "../lib/rov3d/terrainGenerator";
+import { trailFor, wreckLayout } from "../lib/rov3d/exploration";
 import { createSchool } from "../lib/rov3d/fishSchool";
 
 import { useEffect, useRef, useState } from "react";
@@ -15,8 +15,6 @@ const zones = [
   ["將軍澳嶼｜沙紋與礁脊", 165, 25, 57, [2, 4]],
 ] as const;
 const R = Math.PI / 180;
-const surveyBearing = 0;
-const surveyDistance = 43;
 const cells = ["A1", "A2", "A3", "B1", "B2", "B3"];
 const clues = [
   ["船板", "銅水龍頭"], ["舷窗框", "青花瓷碗"], ["玻璃杯", "磚瓦"],
@@ -59,6 +57,18 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
   const [cameraError,setCameraError]=useState("");
   const [targetText,setTargetText]=useState("");
   const [hint, setHint] = useState(0);
+  const [seed,setSeed]=useState(104);
+  const [clueCount,setClueCount]=useState(4);
+  const [difficulty,setDifficulty]=useState("normal");
+  const [fullMap,setFullMap]=useState(false);
+  const [discovery,setDiscovery]=useState(0);
+  const [explored,setExplored]=useState<string[]>([]);
+  const surveyed=useRef(new Set<string>());
+  const discover=useRef<()=>string>(()=>"");
+  const discovered=useRef(0);
+  const mapSeed=seed+Math.max(0,zone)*37;
+  const layout=wreckLayout(mapSeed);
+  const trail=trailFor(mapSeed,clueCount);
   const [message, setMessage] = useState("");
   const [shots, setShots] = useState<Shot[]>([]);
   const [latestPhoto, setLatestPhoto] = useState("");
@@ -107,6 +117,10 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
   }
 
   function launch(index: number) {
+    surveyed.current.clear();
+    discovered.current=0;
+    setDiscovery(0);
+    setExplored([]);
     setCameraError("");
     setTargetText("");
     position.current = { x: 0, z: 0, depth: 0, yaw: 0 };
@@ -159,6 +173,9 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
     };
     const saved = save("航拍");
     if (!lamp.current) { setMessage("已拍照。請打開探照燈，再拍攝探方證據。"); return; }
+    const discoveryMessage=discover.current();
+    if(discoveryMessage) { setMessage(discoveryMessage); return; }
+    if(discovered.current<=clueCount){setMessage("已拍照。先依導航搜尋並拍下線索，再辨識沉船。");return;}
     if (!target || target.distance > 9) { setMessage("已拍照。探方太遠或未對準，請慢速靠近，把有文物的格子移到準星中央。"); return; }
     if (target.distance < 2) { setMessage("已拍照。距離太近，請後退並保留完整格位。"); return; }
     if (shots.some(shot => shot.cell === target.cell)) { setMessage("已拍照。這一格已記錄，請尋找另一格文物。"); return; }
@@ -174,13 +191,21 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
     const evidence = area[4];
     let world: ReturnType<typeof createRovWorld>;
     try {
-      world = createRovWorld(surface,zone,evidence,clues[zone]);
+      world = createRovWorld(surface,mapSeed,evidence,clues[zone],undefined,clueCount);
     } catch {
       setCameraError("無法啟動 3D 畫面。請在支援 WebGL 2 的瀏覽器開啟，並確認已啟用硬體加速。");
       return;
     }
-    const bed = (x:number,z:number) => floorDepth(x,z,zone);
-    const updateFish = createSchool(world.clearance);
+    const bed = world.floor;
+    const updateFish = createSchool((x,z,d)=>Math.min(world.clearance(x,z,d),world.floor(x,z)-d),world.layout);
+    discover.current=()=>{
+      if(discovered.current>clueCount||!world.observe(discovered.current))return "";
+      const found=world.trail[discovered.current];
+      discovered.current++;
+      setDiscovery(discovered.current);
+      setHint(0);
+      return found ? `新線索：${found.label}。已標在導航圖。` : "已辨識沉船，請到船尾拍攝兩格考古證據。";
+    };
     let frame = 0;
     let last = 0;
     let report = 0;
@@ -211,15 +236,14 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       const pitch = Math.max(-.18, Math.min(.38, .17 + (driving && !profile ? axis(2) : 0) * .22));
       const hover = !yaw && !thrust && !dive;
       p.yaw += Math.max(-1, Math.min(1, yaw)) * dt * 1.35;
-      const nx = Math.max(-49,Math.min(49,p.x + Math.sin(p.yaw) * Math.max(-1, Math.min(1, thrust)) * dt * 4.6));
-      const nz = Math.max(-7,Math.min(91,p.z + Math.cos(p.yaw) * Math.max(-1, Math.min(1, thrust)) * dt * 4.6));
+      const nx = p.x + Math.sin(p.yaw) * Math.max(-1, Math.min(1, thrust)) * dt * 4.6;
+      const nz = p.z + Math.cos(p.yaw) * Math.max(-1, Math.min(1, thrust)) * dt * 4.6;
       const nd = Math.max(0, p.depth + Math.max(-1, Math.min(1, dive)) * dt * 2.8);
       const obstacles = world.clearance;
       const clearance = obstacles(p.x,p.z,p.depth);
-      const nextClearance = obstacles(nx,nz,nd);
-      const floorContact = nd > bed(nx,nz)-.8 && (dive > 0 || !!thrust);
-      const objectContact = nextClearance < .65 && nextClearance < clearance && (!!thrust || dive > 0);
-      const fish = updateFish(dt,time);
+      const floorContact = nd > bed(nx,nz)-.48 && (dive > 0 || !!thrust);
+      const objectContact = world.blocks(p,nx,nz,nd);
+      const fish = updateFish(dt,time,p);
       const fishContact = fish.some(({position:f}) => Math.hypot(f.x-nx,f.z-nz,f.y-nd) < .68);
       const hit = floorContact || objectContact || fishContact;
       if (hit && !contact) {
@@ -236,6 +260,10 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       const gap = bed(p.x,p.z)-p.depth;
       const warning = time < impactUntil ? fishImpact ? "碰到魚群！停止推進，等魚游開" : "碰撞！停止推進，後退或上浮" : gap < 2.7 ? "海床太近，請上浮" : clearance < 2.8 ? "靠近礁石或船體，請減速" : "";
       if (time - report > 100) {
+        const cell=`${Math.floor(p.x/10)},${Math.floor(p.z/10)}`;
+        if(p.depth>8&&!surveyed.current.has(cell)){
+          surveyed.current.add(cell);setExplored([...surveyed.current]);
+        }
         setHud({depth:p.depth, heading, warning, pitch:Math.round(pitch/R), altitude:gap, hover, x:p.x, z:p.z});
         const aimTarget=aim.current;
         setTargetText(aimTarget ? `${aimTarget.cell} · ${aimTarget.distance.toFixed(1)} m${aimTarget.distance<=9&&aimTarget.clue ? " · "+aimTarget.clue : ""}` : "");
@@ -252,14 +280,25 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
     frame=requestAnimationFrame(shot);
     return ()=>{
       cancelAnimationFrame(frame);
+      discover.current=()=>"";
       world.dispose();
     };
-  }, [area,zone]);
+  }, [area,zone,mapSeed,clueCount]);
+
+  const goal=trail[discovery]??layout;
+  const goalBearing=(Math.atan2(goal.x-hud.x,goal.z-hud.z)/R+360)%360;
+  const sweep=difficulty==="expert"?90:difficulty==="guided"?22.5:45;
 
   return <section className="rov-simulator">
     <h2>船上 ROV 操控台</h2>
     {!area ? <>
       <p>選擇探索區域。每次從水面出發，先看方位與深度提示，再下潛搜尋。</p>
+      {!onComplete && <div className="rov-zones">
+        <label>場景 Seed <input type="number" value={seed} min="0" max="99999" onChange={e=>setSeed(Math.max(0,Math.min(99999,Math.trunc(Number(e.target.value)||0))))} /></label>
+        <label>線索數 <select value={clueCount} onChange={e=>setClueCount(Number(e.target.value))}>{[2,3,4].map(n=><option key={n}>{n}</option>)}</select></label>
+        <label>難度 <select value={difficulty} onChange={e=>setDifficulty(e.target.value)}><option value="guided">引導</option><option value="normal">標準</option><option value="expert">進階</option></select></label>
+        <label><input type="checkbox" checked={fullMap} onChange={e=>setFullMap(e.target.checked)} /> 教師完整地圖</label>
+      </div>}
       <div className="rov-zones">{zones.map(([name],i)=><button type="button" key={name} onClick={()=>launch(i)}>區域 {i+1}｜{i===0 ? "東北角岩礁｜3D 教學場景" : name}</button>)}</div>
       <p>東北角場景為教學模擬，文物判讀仍依各區原有的題組。</p>
     </> : <>
@@ -272,7 +311,8 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
           {hud.warning && <strong className="rov-warning" role="alert">{hud.warning}</strong>}
         </div>
         <aside className="rov-instruments" aria-label="航行儀表">
-          <RovNavigation x={hud.x} z={hud.z} heading={hud.heading} bearing={surveyBearing} distance={surveyDistance} hint={hint} />
+          <RovNavigation x={hud.x} z={hud.z} heading={hud.heading} explored={explored}
+            discoveries={fullMap?trail:trail.slice(0,discovery)} wreck={fullMap||discovery>clueCount?layout:undefined} />
           <dl><div><dt>水深</dt><dd>{hud.depth.toFixed(1)} m</dd></div><div><dt>距海床</dt><dd>{hud.altitude.toFixed(1)} m</dd></div></dl>
           <div className="rov-compass" aria-label={`方位 ${hud.heading} 度`}>
             <div className="rov-compass-ring" style={{ transform: `rotate(${-hud.heading}deg)` }}>
@@ -288,7 +328,10 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       <button type="button" onClick={calibrate}>{calibration ? "記錄這個方向" : "手把校正"}</button>
       {calibration ? <p role="status">請把「{calibrationSteps[calibration.bindings.length]}」推到底並保持，再用滑鼠點上方按鈕。</p> : <p>開始校正前，先放開兩支搖桿和扳機。</p>}
       <p>左搖桿航行與轉向，LT 下潛、RT 上浮。放開左搖桿和扳機即可定點懸停。A 拍照，B 開關燈。</p>
-      <p>提示：{hint===0 ? "向北搜尋，先下潛到約 25 公尺。" : hint===1 ? "沉船位於投放點以北約 43 公尺。" : "到船尾以南找白色探方。開燈，將探方線索移到準星中央再拍照。"}</p>
+      <p>探索進度 {Math.min(discovery,clueCount)}／{clueCount} 線索 · {discovery>clueCount?"已定位沉船":"沉船未定位"}</p>
+      <p>提示：{discovery>clueCount?"到船尾找白色探方，開燈並對準文物拍照。":
+        hint===0?"下潛確認海床距離，開燈搜尋。把異常物件放進畫面，按 A 記錄。":
+        `以目前位置向約 ${Math.round(goalBearing/(hint===1?sweep:sweep/2))*(hint===1?sweep:sweep/2)%360}° 搜尋${hint===2&&difficulty!=="expert"?`，下一個訊號約 ${Math.round(Math.hypot(goal.x-hud.x,goal.z-hud.z)/15)*15} m`:""}。`}</p>
       <button type="button" onClick={()=>setHint(Math.min(2,hint+1))}>下一個提示</button>{" "}
       <button type="button" onClick={()=>{if(window.confirm("返回區域選擇？本次尚未下載的照片會清除。"))setZone(-1);}}>返回區域選擇</button>
       <p role="status">{message || "從水面下潛，搜尋沉船與兩格文物線索。"}</p>
@@ -300,29 +343,29 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
   </section>;
 }
 
-function RovNavigation({ x,z,heading,bearing,distance,hint }: {
-  x:number; z:number; heading:number; bearing:number; distance:number; hint:number;
+function RovNavigation({x,z,heading,explored,discoveries,wreck}: {
+  x:number;z:number;heading:number;explored:string[];
+  discoveries:{x:number;z:number;label:string}[];wreck?:{x:number;z:number};
 }) {
-  const scale=85/Math.max(distance+18,Math.hypot(x,z)+12);
-  const px=110+x*scale, py=110-z*scale;
-  const search=hint===0?Math.round(bearing/45)*45:bearing;
-  const theta=search*R;
-  const inner=hint===0?12:Math.max(10,distance-15);
-  const outer=distance+13;
-  const width=(hint===0?24:13)*R;
-  const corner=(r:number,a:number)=>`${110+r*scale*Math.sin(a)},${110-r*scale*Math.cos(a)}`;
-  const sector=[corner(inner,theta-width),corner(outer,theta-width),corner(outer,theta+width),corner(inner,theta+width)].join(" ");
+  const px=(value:number)=>110+value*.88;
+  const py=(value:number)=>110-value*.88;
   return <figure className="rov-map-nav">
-    <svg viewBox="0 0 220 220" role="img" aria-label="北向在上，顯示投放點、ROV 位置與搜索範圍">
-      <circle cx="110" cy="110" r="94" fill="#092233" stroke="#6a9cab" />
-      {[20,40,60].map(m=><circle key={m} cx="110" cy="110" r={m*scale} fill="none" stroke="#446571" strokeDasharray="3 4" />)}
-      <path d="M110 19V201M19 110H201" stroke="#446571" />
-      <text x="110" y="15" textAnchor="middle" fill="#ddf6ff" fontSize="13">北 N</text>
-      <polygon points={sector} fill="#ffdc5240" stroke="#ffdc52" strokeDasharray="4 3" />
-      <circle cx="110" cy="110" r="4" fill="white" />
-      <line x1="110" y1="110" x2={px} y2={py} stroke="#98dcef" strokeDasharray="3 4" />
-      <path d="M0 -9 L6 6 L0 3 L-6 6 Z" transform={`translate(${px},${py}) rotate(${heading})`} fill="#89e6f7" stroke="#081721" />
+    <svg viewBox="0 0 220 220" role="img" aria-label="海域導航，北向在上，顯示航跡與已發現的線索">
+      <rect x="22" y="22" width="176" height="176" rx="5" fill="#092233" stroke="#6a9cab" />
+      {[20,40,60,80].map(m=><circle key={m} cx="110" cy="110" r={m*.88} fill="none" stroke="#446571" strokeDasharray="3 4" />)}
+      {explored.map(id=>{
+        const [a,b]=id.split(",").map(Number);
+        return <rect key={id} x={px(a*10)} y={py((b+1)*10)} width="8.8" height="8.8" fill="#377785" opacity=".8" />;
+      })}
+      <text x="110" y="16" textAnchor="middle" fill="#ddf6ff" fontSize="13">北 N</text>
+      <circle cx="110" cy="110" r="3" fill="white"><title>投放點</title></circle>
+      {discoveries.map((clue,i)=><circle key={clue.label} cx={px(clue.x)} cy={py(clue.z)} r="4" fill="#ffdc52"><title>{i+1}. {clue.label}</title></circle>)}
+      {wreck && <rect x={px(wreck.x)-4} y={py(wreck.z)-4} width="8" height="8" fill="#ec9e6d"><title>沉船</title></rect>}
+      <path d="M0 -9 L6 6 L0 3 L-6 6 Z" transform={`translate(${px(x)},${py(z)}) rotate(${heading})`} fill="#89e6f7" stroke="#081721" />
     </svg>
-    <figcaption><strong>距沉船約 {Math.hypot(x-distance*Math.sin(bearing*R),z-distance*Math.cos(bearing*R)).toFixed(0)} m</strong><br />水平距離 · 白點是投放點，藍箭頭是 ROV，黃色是搜尋區。</figcaption>
+    <figcaption><strong>東 {x.toFixed(1)} m · 北 {z.toFixed(1)} m</strong><br />
+      深色待探索 · 淺藍已航行 · 黃點線索
+      {wreck&&<><br />橙標沉船 · 水平距離 {Math.hypot(x-wreck.x,z-wreck.z).toFixed(0)} m</>}
+    </figcaption>
   </figure>;
 }

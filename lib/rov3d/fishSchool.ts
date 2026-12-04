@@ -1,15 +1,15 @@
 import { Vector3 } from "three";
 
-export function createSchool(clearance: (x:number,z:number,depth:number)=>number) {
+export function createSchool(clearance: (x:number,z:number,depth:number)=>number, site={x:0,z:43}) {
   const fish = Array.from({length:22},(_,i)=>{
-    const pod=i<14?0:1, angle=i*2.39996;
-    return { pod, size:pod?.69:.37, position:new Vector3(Math.sin(angle)*6+(pod?10:-8),24+Math.sin(i)*1.6,44+Math.cos(angle)*6),
+    const pod=i<12?0:i<20?1:2, angle=i*2.39996;
+    return { pod, size:[.37,.69,1.25][pod], position:new Vector3(site.x+Math.sin(angle)*8+(pod?10:-8),23+Math.sin(i)*1.6,site.z+Math.cos(angle)*8),
       velocity:new Vector3(.32,0,.06), yaw:0, phase:i*.79 };
   });
   const positions=fish.map(f=>f.position.clone());
   const velocities=fish.map(f=>f.velocity.clone());
   const center=new Vector3(), heading=new Vector3(), separate=new Vector3(), offset=new Vector3(), desired=new Vector3();
-  return (dt:number,time:number)=>{
+  return (dt:number,time:number,rov?:{x:number;z:number;depth:number})=>{
     fish.forEach((f,i)=>{positions[i].copy(f.position);velocities[i].copy(f.velocity);});
     fish.forEach((f,i)=>{
       center.set(0,0,0);heading.set(0,0,0);separate.set(0,0,0);
@@ -22,17 +22,22 @@ export function createSchool(clearance: (x:number,z:number,depth:number)=>number
         if(other.pod===f.pod&&radius<12){center.add(positions[j]);heading.add(velocities[j]);count++;}
       });
       const orbit=time*.000024+f.pod*2.5;
-      desired.set(Math.cos(orbit)*12-p.x,23.2+Math.sin(orbit*2)-p.y,43+Math.sin(orbit)*11-p.z).multiplyScalar(.045);
+      desired.set(site.x+Math.cos(orbit)*15-p.x,23.2+Math.sin(orbit*2)-p.y,site.z+Math.sin(orbit)*13-p.z).multiplyScalar(.045);
       if(count){desired.addScaledVector(center.divideScalar(count).sub(p),.10);desired.addScaledVector(heading.divideScalar(count),.6);}
       desired.addScaledVector(separate,.48);
       const lookX=p.x+f.velocity.x*4,lookZ=p.z+f.velocity.z*4;
       if(clearance(lookX,lookZ,p.y)<1.6){
         desired.y-=.55;
-        desired.x+=Math.sign(p.x||1)*.48;
+        desired.x+=Math.sign(p.x-site.x||1)*.48;
       }
       desired.y=Math.max(-.16,Math.min(.16,desired.y));
       const pulse=.5+.5*Math.sin(time*.00044+f.phase);
-      desired.clampLength(f.pod?.32:.22,f.pod?.54+pulse*.13:.38+pulse*.10);
+      if(rov){
+        offset.set(p.x-rov.x,(p.y-rov.depth)*.66,p.z-rov.z);
+        const gap=offset.length();
+        if(gap>.01&&gap<8)desired.addScaledVector(offset,(8-gap)*.2/gap);
+      }
+      desired.clampLength([.50,.80,.30][f.pod],[.73,.97,.52][f.pod]+pulse*[.17,.23,.18][f.pod]);
       f.velocity.lerp(desired,1-Math.exp(-dt*.9));
       f.position.addScaledVector(f.velocity,dt);
       const angle=Math.atan2(-f.velocity.z,f.velocity.x);
