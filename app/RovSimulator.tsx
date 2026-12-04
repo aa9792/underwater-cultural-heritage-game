@@ -415,10 +415,10 @@ export default function RovSimulator({ onComplete, recordKey }: { onComplete?: (
       <p>{controllerStatus}</p>
       {!audioRunning&&<button type="button" onClick={startAudio}>啟用 ROV 音效</button>}
       <details><summary>音效與聲納按鍵</summary>
-        <label><input type="checkbox" checked={mix.musicEnabled} onChange={e=>updateMix({...mix,musicEnabled:e.target.checked})}/> 背景音樂</label>{" "}
+        <label><input type="checkbox" checked={mix.musicEnabled} onChange={e=>updateMix({...mix,musicEnabled:e.target.checked})}/> 馬達運轉聲</label>{" "}
         <label><input type="checkbox" checked={mix.muted} onChange={e=>updateMix({...mix,muted:e.target.checked})}/> 全部靜音</label>
         <div className="rov-zones">{(["music","ambient","effects"] as const).map((key,index)=><label key={key}>
-          {["音樂音量","環境音量","操作音量"][index]} <input type="range" min="0" max="1" step=".05" value={mix[key]} onChange={e=>updateMix({...mix,[key]:Number(e.target.value)})}/>
+          {["馬達音量","環境音量","操作音量"][index]} <input type="range" min="0" max="1" step=".05" value={mix[key]} onChange={e=>updateMix({...mix,[key]:Number(e.target.value)})}/>
         </label>)}</div>
         <p>鍵盤 M 切換模式，P 發射聲納。</p>
         {(["mode","ping"] as const).map(key=><label key={key}>{key==="mode"?"切換模式":"發射聲納"}{" "}
