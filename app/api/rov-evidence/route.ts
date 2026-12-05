@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { groupTaskSequences } from "../../../lib/groupRoutes";
+import { artifactCaseFor } from "../../../lib/artifactCases";
 import { hullPhotoCell, isSurveyPair } from "../../../lib/rov3d/survey";
 import { rovEvidencePrefix, type RovEvidence } from "../../../lib/rov3d/handoff";
 
@@ -36,6 +37,8 @@ export async function POST(request: Request) {
     const { group, session, evidence } = JSON.parse(raw) as { group: string; session: number; evidence: RovEvidence };
     if (typeof group !== "string" || !isGroup(group) || !Number.isInteger(session) || session < 1)
       return json({ error: "請選擇本場次的組別" }, 400);
+    if (evidence?.zone !== String(artifactCaseFor(session, group)?.zone))
+      return json({ error: "探索區域不符。請從本組指定的案件海域重新出發。" }, 409);
     if (!evidence || !isSurveyPair(evidence.zone, evidence.artifactCells) ||
         !Array.isArray(evidence.photos) || evidence.photos.length !== 3 ||
         ![hullPhotoCell,...evidence.artifactCells].every(cell => evidence.photos.some(photo => photo?.cell === cell &&

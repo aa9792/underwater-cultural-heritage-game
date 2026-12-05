@@ -56,7 +56,7 @@ export function RovPhotoRecord({ recordKey }: { recordKey?: string }) {
 type AxisBinding = { index: number; center: number; sign: number };
 const calibrationSteps = ["左搖桿往右", "左搖桿往前"];
 
-export default function RovSimulator({ onComplete, recordKey, recipient, sending, delivered, deliveryStatus }: { onComplete?: (evidence: RovEvidence) => void; recordKey?: string; recipient?: string; sending?: boolean; delivered?: boolean; deliveryStatus?: string }) {
+export default function RovSimulator({ onComplete, recordKey, recipient, sending, delivered, deliveryStatus, assignedZone }: { onComplete?: (evidence: RovEvidence) => void; recordKey?: string; recipient?: string; sending?: boolean; delivered?: boolean; deliveryStatus?: string; assignedZone?: number }) {
   const [zone, setZone] = useState(onComplete ? -1 : 0);
   const [audioRunning,setAudioRunning]=useState(false);
   const [mix,setMix]=useState(defaultMix);
@@ -176,6 +176,7 @@ export default function RovSimulator({ onComplete, recordKey, recipient, sending
   }
 
   function launch(index: number) {
+    if(assignedZone !== undefined && assignedZone !== index+1)return;
     startAudio();
     setMode("camera");setScan(null);lastPing.current=-10000;
     surveyed.current.clear();
@@ -390,6 +391,7 @@ export default function RovSimulator({ onComplete, recordKey, recipient, sending
     <h2>船上 ROV 操控台{onComplete && area ? `｜${area.area}` : ""}</h2>
     {!area ? <>
       <p>選擇探索區域。ROV 從海平面 0 公尺出發，請學生按住手把 LT 自行下潛。</p>
+      {assignedZone && <p><strong>{recipient}的指定海域：區域 {assignedZone}｜{surveys[assignedZone-1].area}</strong>。其他區域僅供示範模式使用。</p>}
       {!onComplete && <div className="rov-zones">
         <label>場景 Seed <input type="number" value={seed} min="0" max="99999" onChange={e=>setSeed(Math.max(0,Math.min(99999,Math.trunc(Number(e.target.value)||0))))} /></label>
         <label>線索數 <select value={clueCount} onChange={e=>setClueCount(Number(e.target.value))}>{[2,3,4].map(n=><option key={n}>{n}</option>)}</select></label>
@@ -401,6 +403,7 @@ export default function RovSimulator({ onComplete, recordKey, recipient, sending
           <div className="rov-area-map">
             <img src="/rov-area-map.png" width={748} height={736} alt="臺灣水下文化資產調查海域圖，六個探索區位於澎湖、綠島與馬祖圖框" />
             {areaPins.map(([x,y],i)=><button type="button" className="rov-area-pin" key={i}
+              disabled={assignedZone !== undefined && assignedZone !== i+1}
               style={{left:`${x/748*100}%`,top:`${y/736*100}%`}}
               aria-label={`區域 ${i+1}：${surveys[i].area}`} title={surveys[i].area} onClick={()=>launch(i)}>{i+1}</button>)}
           </div>
@@ -408,7 +411,7 @@ export default function RovSimulator({ onComplete, recordKey, recipient, sending
         </figure>
         <nav aria-label="探索區域清單">
           <strong>選擇六個教學海域之一</strong>
-          {surveys.map(({area:name},i)=><button type="button" key={name} onClick={()=>launch(i)}>區域 {i+1}｜{name}</button>)}
+          {surveys.map(({area:name},i)=><button type="button" key={name} disabled={assignedZone !== undefined && assignedZone !== i+1} onClick={()=>launch(i)}>區域 {i+1}｜{name}</button>)}
         </nav>
       </div>
       <p>請記下選擇的探索區域。船身字樣是遊戲的辨識線索，不代表真實船體曾印有同樣的字樣；畫面也不是實址重建。</p>

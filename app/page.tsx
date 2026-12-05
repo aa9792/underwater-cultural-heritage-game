@@ -38,13 +38,6 @@ const stationNames: Record<string, string> = {
   morse: "大清電報解密",
 };
 
-const shipCards = [
-  ["博卡喇汽輪", "1892年｜澎湖姑婆嶼｜颱風觸礁", "絲綢、茶葉、硬幣、乘客生活用品"],
-  ["山藤丸號", "二戰時期｜澎湖海域｜運輸途中觸礁", "船體零件、餐具、軍用品"],
-  ["綠島一號", "19世紀中葉｜綠島外海｜原因仍在研究", "錢幣、法國酒瓶、中西陶瓷、橄欖種子"],
-  ["廣丙艦", "清末1895年｜澎湖海域｜暴風雨撞上暗礁", "銅製品、砲彈、日式青花瓷片、白釉瓷盤"],
-];
-
 const imageEvidenceAnswers = ["木造沉船船體", "水下ROV", "兩名調查潛水員", "陶瓷碗盤", "玻璃瓶", "成堆硬幣"];
 const normalizeEvidence = (items: string[]) => [...items].sort((a, b) => a.localeCompare(b, "zh-Hant")).join("|");
 
@@ -519,10 +512,10 @@ export default function Home() {
   const currentTask = tasks.find((task) => task.id === active);
   const progress = Math.round((completed.length / tasks.length) * 100);
   const selectedGroup = claimedGroup;
-  const artifactCase = useMemo(() => artifactCaseFor(sessionNumber, selectedGroup), [sessionNumber, selectedGroup]);
   const evidenceScope = `${sessionNumber}:${selectedGroup}`;
   const [receivedRov, setReceivedRov] = useState<{ scope: string; evidence: RovEvidence } | null>(null);
   const rovEvidence = receivedRov?.scope === evidenceScope ? receivedRov.evidence : null;
+  const artifactCase = useMemo(() => artifactCaseFor(sessionNumber, selectedGroup, rovEvidence?.zone), [sessionNumber, selectedGroup, rovEvidence?.zone]);
   const [evidenceError,setEvidenceError]=useState("");
 
   useEffect(() => {
@@ -862,6 +855,7 @@ export default function Home() {
       <section className="page-shell">
         <aside className="mission-rail" aria-label="小組資料與紀錄" tabIndex={0}>
           <p className="eyebrow">調查隊資料　{sessionNumber ? `第 ${sessionNumber} 場` : "連線中"}</p>
+          {artifactCase && <p className="eyebrow">{artifactCase.code}｜本組調查案件</p>}
           <label className="field">
             <span>小組色別</span>
             <select value={selectedGroup} disabled={claiming || sessionNumber === null || Boolean(selectedGroup)} onChange={(e) => void selectGroup(e.target.value)}>
@@ -937,7 +931,7 @@ export default function Home() {
                 <div className="hero-overlay">
                   <span className="kicker">最多 6 組調查隊 · 每組 6 項任務</span>
                   <h1>沉沒的時間膠囊<br />等待你們解密</h1>
-                  <p>運用影像、ROV、摩斯電報與文物證據，重建臺灣海域的沉船檔案。</p>
+                  <p>先練習影像、考古工具與電報判讀，再用本組的 ROV 照片及文物線索，完成同一艘沉船的調查檔案。</p>
                 </div>
               </div>
               <div className="brief-grid">
@@ -1010,7 +1004,8 @@ export default function Home() {
           {active === "image" && !activeTaskLocked && (
             <TaskLayout number={missionNumber("image", "01")} title="水下影像偵察" subtitle="破解影像代號 A-01，找出藏在遺址裡的六項證據">
               <div className="decoder-intro">
-                <div><span>CLASSIFIED</span><b>影像檔案 A-01</b></div>
+                <div><span>共通訓練</span><b>影像檔案 A-01</b></div>
+                <p>這張影像用來練習觀察，不是本組案件的遺址照片。</p>
                 <p>調查船只傳回一張水下影像。請放大觀察、排除干擾選項，完成四道證據鎖。</p>
               </div>
               <div className={`evidence-viewer ${imageZoom ? "zoomed" : ""}`}>
@@ -1072,6 +1067,7 @@ export default function Home() {
 
           {active === "heritage" && !activeTaskLocked && (
             <TaskLayout number={missionNumber("heritage", "02")} title="沉沒的時間膠囊" subtitle="閱讀蘇布倫號的故事，擷取沉船檔案中的重要訊息">
+              <p>這是共通的檔案閱讀範例；本組結案請使用自己案件的照片與文物證據。</p>
               <div className="story-file">
                 <article>
                   <p className="story-lead">濃霧中的蘇布倫號</p>
@@ -1225,7 +1221,7 @@ export default function Home() {
           )}
 
           {active === "morse" && !activeTaskLocked && (
-            <TaskLayout number={missionNumber("morse", "05")} title="大清電報局解密" subtitle="破損電報中藏著沉船的最後情報">
+            <TaskLayout number={missionNumber("morse", "05")} title="大清電報局解密" subtitle="共通訓練｜練習讀懂求救電報，不作為本組沉船的身分證據">
               <figure className="morse-reference">
                 <figcaption>
                   <span>DECODER REFERENCE</span>
@@ -1296,9 +1292,9 @@ export default function Home() {
               <RovEvidencePhotos evidence={rovEvidence} />
               <SandBoxGuide />
               <div className="evidence-card">
-                <span>未知沉船證物袋</span>
+                <span>{artifactCase?.code ?? "本組"}｜未知沉船證物袋</span>
                 <p>{artifactCase?.clues.join("　／　") ?? "正在確認本組題目…"}</p>
-                <p>沙盒實作完成後，翻查老師提供的《沈船資料》，找出至少兩項吻合的線索。證物袋不一定與你們的 ROV 沉船相同。</p>
+                <p>這是本組 ROV 案件的證物袋。沙盒實作完成後，翻查老師提供的《沈船資料》，找出至少兩項吻合的線索。</p>
               </div>
               <Question title="這組證物最可能來自哪艘沉船？">
                 {artifactCase && <Choice value={answers[artifactCase.answerKey] ?? ""} options={artifactCase.options} onChange={(v) => update(artifactCase.answerKey, v)} />}
@@ -1377,7 +1373,7 @@ export default function Home() {
           )}
 
           {active === "final" && !finalLocked && (
-            <FinalPage completed={completed} answers={answers} update={update} downloadPage={downloadPage} navigate={navigate} sessionNumber={sessionNumber} />
+            <FinalPage completed={completed} answers={answers} update={update} downloadPage={downloadPage} navigate={navigate} sessionNumber={sessionNumber} investigation={artifactCase} rovEvidence={rovEvidence} />
           )}
         </article>
       </section>
@@ -1493,6 +1489,8 @@ function FinalPage({
   downloadPage,
   navigate,
   sessionNumber,
+  investigation,
+  rovEvidence,
 }: {
   completed: string[];
   answers: Answers;
@@ -1500,10 +1498,12 @@ function FinalPage({
   downloadPage: (id: string) => void;
   navigate: (id: string) => void;
   sessionNumber?: number | null;
+  investigation: ReturnType<typeof artifactCaseFor>;
+  rovEvidence: RovEvidence | null;
 }) {
   const allDone = completed.length === tasks.length;
   const finalCorrect =
-    answers.finalShip === "博卡喇汽輪" &&
+    allDone && Boolean(investigation && answers.finalShip === investigation.ship) &&
     (answers.finalEvidence?.trim().length ?? 0) >= 10 &&
     (answers.finalPledge?.trim().length ?? 0) >= 8;
 
@@ -1523,7 +1523,7 @@ function FinalPage({
         <h1>{allDone ? "六枚碎片已歸檔" : "檔案仍不完整"}</h1>
         <p>
           {allDone
-            ? "運用全部證據，完成最後一份沉船身分報告，即可正式領取專屬合格證書！"
+            ? "用本組的 ROV 照片、文物證物袋與結案線索完成沉船身分報告。"
             : `還缺 ${tasks.length - completed.length} 枚碎片，返回未完成的分頁繼續調查。`}
         </p>
         <div className="final-fragments">
@@ -1547,23 +1547,23 @@ function FinalPage({
       ) : (
         <div className="task-content">
           <div className="case-clue">
-            <b>結案線索</b>
-            <p>1892年、澎湖姑婆嶼海域、颱風觸礁、絲綢、茶葉、硬幣與乘客生活用品。</p>
+            <b>{investigation?.code ?? "本組"}｜結案線索</b>
+            <p>{investigation ? [investigation.era, investigation.area, investigation.event, ...investigation.clues].join("、") + "。" : "正在讀取本組案件…"}</p>
           </div>
+          {rovEvidence && <RovEvidencePhotos evidence={rovEvidence} />}
           <Question title="這些線索指向哪艘沉船？">
-            <Choice
+            {investigation && <Choice
               value={answers.finalShip ?? ""}
-              answer="博卡喇汽輪"
-              options={shipCards.map((card) => card[0])}
+              options={investigation.options}
               onChange={(v) => update("finalShip", v)}
-            />
+            />}
           </Question>
           <Field
             label="列出至少三項支持判斷的證據（至少10字）"
             value={answers.finalEvidence ?? ""}
             onChange={(v) => update("finalEvidence", v)}
             multiline
-            placeholder="例如：1892年沉沒、澎湖姑婆嶼海域、載有絲綢、茶葉與乘客用品……"
+            placeholder="寫下你們觀察到的海域、船身字樣或文物，說明它們怎麼支持判斷。"
           />
           <Field
             label="寫下你們的水下文化資產守護承諾（至少8字）"

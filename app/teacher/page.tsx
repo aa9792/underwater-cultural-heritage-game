@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ClassroomGuide, CourseSchedule } from "../ClassroomGuide";
 import RovSimulator from "../RovSimulator";
 import type { RovEvidence } from "../../lib/rov3d/handoff";
+import { artifactCaseFor } from "../../lib/artifactCases";
 import { groupNames, groupRoundSchedules, groupRoutes, groupTaskSequences } from "../../lib/groupRoutes";
 
 type GroupProgress = {
@@ -202,6 +203,7 @@ export default function TeacherPage() {
           <small>先選小組，再拍一張船名和兩格不同的文物。</small>
         </div>
         <RovSimulator key={`${sessionNumber}:${rovGroup}`} recipient={rovGroup} sending={rovSending} deliveryStatus={rovFeedback}
+          assignedZone={artifactCaseFor(sessionNumber,rovGroup)?.zone}
           delivered={rovDelivered===`${sessionNumber}:${rovGroup}`||groups.some(group=>group.group===rovGroup&&group.rovEvidenceSent)}
           onComplete={rovGroup ? evidence=>void sendEvidence(evidence) : undefined} />
       </> : teacherView === "schedule" ? <CourseSchedule /> : teacherView === "classroom" ? (
