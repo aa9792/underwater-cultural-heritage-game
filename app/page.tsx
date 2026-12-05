@@ -502,10 +502,16 @@ export default function Home() {
     }, isMatch ? 450 : 900);
   };
 
+  const missionPane = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (missionPane.current) missionPane.current.scrollTop = 0;
+  }, [active]);
+
   const navigate = (id: string) => {
     setActive(id);
     window.location.hash = id;
     setMessage("");
+    if (missionPane.current) missionPane.current.scrollTop = 0;
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -787,7 +793,7 @@ export default function Home() {
   };
 
   return (
-    <main>
+    <main className="student-mission-shell">
       {!audioReady && musicOn ? (
         <div className="sound-gate" role="dialog" aria-modal="true" aria-label="啟動水底探險音樂">
           <div className="sound-gate-card">
@@ -852,7 +858,7 @@ export default function Home() {
       </nav>
 
       <section className="page-shell">
-        <aside className="mission-rail">
+        <aside className="mission-rail" aria-label="小組資料與紀錄" tabIndex={0}>
           <p className="eyebrow">調查隊資料　{sessionNumber ? `第 ${sessionNumber} 場` : "連線中"}</p>
           <label className="field">
             <span>小組色別</span>
@@ -896,7 +902,7 @@ export default function Home() {
           <button className="text-button" onClick={reset}>清除本機進度</button>
         </aside>
 
-        <article className="mission-card">
+        <article className="mission-card" aria-label="目前任務內容" tabIndex={0} ref={missionPane}>
           {activeTaskLocked ? (
             <div className="route-locked">
               <span>ROUTE LOCKED</span>

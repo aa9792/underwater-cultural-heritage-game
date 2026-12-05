@@ -170,6 +170,29 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   padding: 22px;
   box-shadow: 0 12px 35px rgba(16, 61, 66, .06);
 }
+/* On wide screens keep the header outside both scroll regions. */
+@media screen and (min-width: 1001px) and (min-height: 420px) {
+  .student-mission-shell { display:grid; grid-template-rows:auto auto minmax(0,1fr); height:100dvh; }
+  .student-mission-shell > .page-shell {
+    grid-template-rows:minmax(0,1fr);
+    min-height:0;
+    align-items:stretch;
+    padding-block:24px 18px;
+  }
+  .student-mission-shell .page-shell > :is(.mission-rail,.mission-card) {
+    position:relative;
+    top:auto;
+    min-height:0;
+    overflow:auto;
+    overscroll-behavior-y:contain;
+    scrollbar-gutter:stable;
+    scrollbar-color:#829eb8 #eef5fb;
+  }
+  .student-mission-shell .page-shell > :is(.mission-rail,.mission-card):focus-visible {
+    outline:2px solid #2466a9;
+    outline-offset:2px;
+  }
+}
 .eyebrow { margin: 0 0 8px; color: var(--teal); font-size: 12px; font-weight: 900; letter-spacing: .17em; text-transform: uppercase; }
 .field { display: block; margin: 0 0 18px; }
 .field > span { display: block; font-size: 13px; font-weight: 800; margin-bottom: 7px; color: #44646b; }
