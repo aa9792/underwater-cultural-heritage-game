@@ -238,10 +238,20 @@ export function generateScene(seed: number, evidence: readonly number[], clues: 
     scene.add(mesh);
     return {...item,y};
   });
-  function nameSurface(u:number,v:number){
-    const p=surface(.33-u*.16,-(1.08+v*.42));
-    p.x+=layout.dx-.045;p.z+=layout.dz;
+  const lettering = [
+    { side:-1, u:.24, angle:1.28 },
+    { side:1, u:.77, angle:1.28 },
+    { side:-1, u:.72, angle:1.23 },
+    { side:1, u:.25, angle:1.25 },
+    { side:-1, u:.46, angle:1.31 },
+    { side:1, u:.83, angle:1.25 },
+  ];
+  function nameSide(index:number){return (lettering[index]??lettering[0]).side;}
+  function nameSurface(u:number,v:number,index=0){
+    const {side,u:mid,angle}=lettering[index]??lettering[0];
+    const p=surface(mid+(u-.5)*.16*side,side*(angle+(v-.5)*.37));
+    p.x+=layout.dx+side*.045;p.z+=layout.dz;
     return p;
   }
-  return {scene,cells,colliders,trail,layout,ground,nameSurface};
+  return {scene,cells,colliders,trail,layout,ground,nameSurface,nameSide};
 }

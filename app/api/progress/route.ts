@@ -3,6 +3,7 @@ import { getDb } from "../../../db";
 import { groupProgress } from "../../../db/schema";
 
 import { groupNames, taskCycle } from "../../../lib/groupRoutes";
+import { rovEvidencePrefix } from "../../../lib/rov3d/handoff";
 
 const allowedGroups = new Set<string>(groupNames);
 const allowedTasks = new Set<string>(taskCycle);
@@ -40,7 +41,7 @@ export async function GET(request: Request) {
     const rows = await db.select().from(groupProgress);
     return Response.json({
       groups: rows.map(({ group, teamName, members, completed, updatedAt, rovEvidence }) => ({
-        group, teamName, members, updatedAt, completed: parseCompleted(completed), rovEvidenceSent: Boolean(rovEvidence),
+        group, teamName, members, updatedAt, completed: parseCompleted(completed), rovEvidenceSent: rovEvidence.startsWith(rovEvidencePrefix),
       })),
     });
   } catch (error) {

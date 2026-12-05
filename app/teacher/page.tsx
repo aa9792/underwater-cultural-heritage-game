@@ -39,7 +39,7 @@ export default function TeacherPage() {
   const [rovDelivered, setRovDelivered] = useState("");
 
   async function sendEvidence(evidence: RovEvidence) {
-    if (!rovGroup || rovSending || !window.confirm(`確定將這兩張證據送給第 ${sessionNumber} 場的${rovGroup}？`)) return;
+    if (!rovGroup || rovSending || !window.confirm(`確定將這三張證據送給第 ${sessionNumber} 場的${rovGroup}？`)) return;
     setRovSending(true);
     setRovFeedback("");
     try {
@@ -199,7 +199,7 @@ export default function TeacherPage() {
               })}
             </select>
           </label>
-          <small>先選小組，再操作並拍攝船名與文物。</small>
+          <small>先選小組，再拍一張船名和兩格不同的文物。</small>
         </div>
         <RovSimulator key={`${sessionNumber}:${rovGroup}`} recipient={rovGroup} sending={rovSending} deliveryStatus={rovFeedback}
           delivered={rovDelivered===`${sessionNumber}:${rovGroup}`||groups.some(group=>group.group===rovGroup&&group.rovEvidenceSent)}
