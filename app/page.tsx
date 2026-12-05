@@ -1374,7 +1374,7 @@ export default function Home() {
           )}
 
           {active === "final" && !finalLocked && (
-            <FinalPage completed={completed} answers={answers} update={update} downloadPage={downloadPage} navigate={navigate} sessionNumber={sessionNumber} investigation={artifactCase} rovEvidence={rovEvidence} />
+            <FinalPage completed={completed} answers={answers} update={update} downloadPage={downloadPage} navigate={navigate} sessionNumber={sessionNumber} investigation={artifactCase} rovEvidence={rovEvidence} deviceClaimant={deviceClaimant} />
           )}
         </article>
       </section>
@@ -1492,6 +1492,7 @@ function FinalPage({
   sessionNumber,
   investigation,
   rovEvidence,
+  deviceClaimant,
 }: {
   completed: string[];
   answers: Answers;
@@ -1501,9 +1502,11 @@ function FinalPage({
   sessionNumber?: number | null;
   investigation: ReturnType<typeof artifactCaseFor>;
   rovEvidence: RovEvidence | null;
+  deviceClaimant: () => string;
 }) {
   const allDone = completed.length === tasks.length;
   const [finalFeedback, setFinalFeedback] = useState("");
+  const [showCheckIn, setShowCheckIn] = useState(false);
   const pledge = answers.finalPledge?.trim() ?? "";
   const evidenceText = answers.finalEvidence?.trim() ?? "";
   const verdict = !allDone ? "請先完成六關。" :
@@ -1519,6 +1522,12 @@ function FinalPage({
     update("finalApproved", reportVersion);
     playVictoryFanfare();
   }
+
+  if (finalCorrect && showCheckIn) return <div className="task-content">
+    <button className="secondary" type="button" onClick={() => setShowCheckIn(false)}>返回結案與證書</button>
+    <TeamSelfie key={reportVersion} team={answers.teamName ?? ""} members={answers.members ?? ""} pledge={pledge}
+      group={answers.teamGroup ?? ""} session={sessionNumber} claimant={deviceClaimant()} />
+  </div>;
 
   return (
     <>
@@ -1585,7 +1594,10 @@ function FinalPage({
 
           {/* Certificate Studio: Unlocked when finalCorrect is true */}
           {finalCorrect && (<>
-            <TeamSelfie team={answers.teamName ?? ""} members={answers.members ?? ""} pledge={pledge} />
+            <div className="task-actions"><button type="button" className="primary" onClick={() => {
+              setShowCheckIn(true);
+              requestAnimationFrame(() => document.getElementById("team-selfie-title")?.focus());
+            }}>前往小組自拍打卡</button></div>
             <CertificateStudio
               group={answers.teamGroup ?? ""}
               teamName={answers.teamName ?? ""}

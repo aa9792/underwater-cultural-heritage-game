@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ClassroomGuide, CourseSchedule } from "../ClassroomGuide";
 import RovSimulator from "../RovSimulator";
+import CheckInWall from "./CheckInWall";
 import type { RovEvidence } from "../../lib/rov3d/handoff";
 import { artifactCaseFor } from "../../lib/artifactCases";
 import { groupNames, groupRoundSchedules, groupRoutes, groupTaskSequences } from "../../lib/groupRoutes";
@@ -31,7 +32,7 @@ export default function TeacherPage() {
   const [groups, setGroups] = useState<GroupProgress[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [teacherView, setTeacherView] = useState<"progress" | "classroom" | "schedule" | "rov">("progress");
+  const [teacherView, setTeacherView] = useState<"progress" | "classroom" | "schedule" | "rov" | "check-in">("progress");
   const [sessionNumber, setSessionNumber] = useState(1);
   const [startingSession, setStartingSession] = useState(false);
   const [rovGroup, setRovGroup] = useState("");
@@ -177,6 +178,7 @@ export default function TeacherPage() {
         <button type="button" aria-pressed={teacherView === "progress"} onClick={() => setTeacherView("progress")}>即時總覽</button>
         <button type="button" aria-pressed={teacherView === "classroom"} onClick={() => setTeacherView("classroom")}>課堂學習</button>
         <button type="button" aria-pressed={teacherView === "schedule"} onClick={() => setTeacherView("schedule")}>課程流程</button>
+        <button type="button" aria-pressed={teacherView === "check-in"} onClick={() => setTeacherView("check-in")}>打卡牆</button>
         <button type="button" aria-pressed={teacherView === "rov"} onClick={() => {
           if (teacherView !== "rov") {
             setTeacherView("rov");
@@ -185,7 +187,7 @@ export default function TeacherPage() {
         }}>ROV 模擬</button>
       </nav>
       {error ? <div className="teacher-error">{error}</div> : null}
-      {teacherView === "rov" ? <>
+      {teacherView === "check-in" ? <CheckInWall /> : teacherView === "rov" ? <>
         <div className="teacher-rov-handoff">
           <label>第 {sessionNumber} 場｜證據接收組別{" "}
             <select value={rovGroup} disabled={rovSending} onChange={event=>{

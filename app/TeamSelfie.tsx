@@ -1,14 +1,39 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { groupNames } from "../lib/groupRoutes";
 
-export default function TeamSelfie({ team, members, pledge }: { team: string; members: string; pledge: string }) {
+export default function TeamSelfie({ team, members, pledge, group, session, claimant }: {
+  team: string; members: string; pledge: string; group: string; session?: number | null; claimant: string;
+}) {
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const requestId = useRef(0);
   const [camera, setCamera] = useState<"off"|"starting"|"live">("off");
   const [photo, setPhoto] = useState("");
   const [note, setNote] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  async function upload() {
+    const index = groupNames.findIndex(name => name === group) + 1;
+    if (!photo || !consent || !session || !index || !claimant || saving || saved) return;
+    setSaving(true);
+    setNote("");
+    try {
+      const body = await (await fetch(photo)).blob();
+      const result = await fetch(`/api/check-in/?session=${session}&group=${index}`, {
+        method: "POST", headers: { "Content-Type": "image/jpeg", "X-Group-Claimant": claimant }, body,
+      });
+      const data = await result.json();
+      if (!result.ok) throw new Error(data.error);
+      setSaved(true);
+      setNote("打卡完成！教師已可在打卡牆查看。");
+    } catch (error) {
+      setNote(error instanceof Error ? error.message : "上傳失敗，請稍後再試。");
+    } finally { setSaving(false); }
+  }
 
   useEffect(() => () => {
     requestId.current++;
@@ -57,7 +82,9 @@ export default function TeamSelfie({ team, members, pledge }: { team: string; me
     ink.translate(800,0);
     ink.scale(-1,1);
     ink.drawImage(source,(source.videoWidth-w)/2,(source.videoHeight-h)/2,w,h,0,0,800,600);
-    setPhoto(canvas.toDataURL("image/jpeg", .86));
+    const large = canvas.toDataURL("image/jpeg", .82);
+    setPhoto(large.length < 655_000 ? large : canvas.toDataURL("image/jpeg", .60));
+    setConsent(false);
     setNote("");
     stopCamera();
   }
@@ -76,7 +103,7 @@ export default function TeamSelfie({ team, members, pledge }: { team: string; me
       <header className="team-cert-heading">
         <strong>潛進海洋 ／ 海底檔案解密行動</strong>
         <span lang="en">UNDERWATER CULTURAL HERITAGE EXPEDITION</span>
-        <h2 id="team-selfie-title">水下考古探險認證書</h2>
+        <h2 id="team-selfie-title" tabIndex={-1}>水下考古探險認證書</h2>
         <p><span lang="en">MISSION ACCOMPLISHED</span> ・ 任務完成</p>
       </header>
     <div className="team-selfie-layout">
@@ -106,8 +133,12 @@ export default function TeamSelfie({ team, members, pledge }: { team: string; me
         <button type="button" className="primary" onClick={capture}>拍下合照</button>
         <button type="button" className="secondary" onClick={stopCamera}>關閉相機</button>
       </> : camera==="starting" ? <button type="button" className="secondary" onClick={stopCamera}>取消開啟相機</button> :
-        <button type="button" className="primary" onClick={()=>void startCamera()}>{photo?"重新自拍":"開啟相機"}</button>}
+        <button type="button" className="primary" disabled={saving || saved} onClick={()=>void startCamera()}>{photo?"重新自拍":"開啟相機"}</button>}
     </div>
-    <p role="status">{note || "自拍為自選。照片只留在目前這個畫面，不上傳；拍完會自動關閉相機。"}</p>
+    {photo && camera === "off" && !saved && <div className="check-in-upload">
+      <label><input type="checkbox" checked={consent} disabled={saving} onChange={event => setConsent(event.target.checked)} /> 已依老師指示確認所有入鏡者均可留存這張合照。</label>
+      <button type="button" className="primary" disabled={!consent || saving || !session} onClick={() => void upload()}>{saving ? "上傳中…" : "上傳到教師打卡牆"}</button>
+    </div>}
+    <p role="status">{note || "打卡是自選，不影響領證。只有按下上傳才會留存合照與隊名，供教師跨場次查看；不公開，也不把證書上的成員姓名和承諾一起上傳。"}</p>
   </section>;
 }
