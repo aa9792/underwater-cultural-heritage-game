@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import CertificateStudio from "./CertificateStudio";
 import RovStudentControls from "./RovStudentControls";
+import TeamSelfie from "./TeamSelfie";
 import { artifactCaseFor } from "../lib/artifactCases";
 import type { RovEvidence } from "../lib/rov3d/handoff";
 import { ClassroomGuide, SandBoxGuide } from "./ClassroomGuide";
@@ -1502,19 +1503,22 @@ function FinalPage({
   rovEvidence: RovEvidence | null;
 }) {
   const allDone = completed.length === tasks.length;
-  const finalCorrect =
-    allDone && Boolean(investigation && answers.finalShip === investigation.ship) &&
-    (answers.finalEvidence?.trim().length ?? 0) >= 10 &&
-    (answers.finalPledge?.trim().length ?? 0) >= 8;
-
-  const [fanfarePlayed, setFanfarePlayed] = useState(false);
-
-  useEffect(() => {
-    if (finalCorrect && !fanfarePlayed) {
-      playVictoryFanfare();
-      setFanfarePlayed(true);
-    }
-  }, [finalCorrect, fanfarePlayed]);
+  const [finalFeedback, setFinalFeedback] = useState("");
+  const pledge = answers.finalPledge?.trim() ?? "";
+  const evidenceText = answers.finalEvidence?.trim() ?? "";
+  const verdict = !allDone ? "請先完成六關。" :
+    !investigation ? "案件尚未載入，請稍候。" :
+    answers.finalShip !== investigation.ship ? "船名不符，請再對照本組照片和結案線索。" :
+    evidenceText.length < 10 ? "請列出三項支持判斷的證據，至少 10 字。" :
+    pledge.length < 8 ? "請寫下至少 8 字的守護承諾。" : "";
+  const reportVersion = JSON.stringify([sessionNumber, investigation?.answerKey, answers.finalShip, evidenceText, pledge]);
+  const finalCorrect = !verdict && answers.finalApproved === reportVersion;
+  function submitFinal() {
+    setFinalFeedback(verdict);
+    if (verdict) return;
+    update("finalApproved", reportVersion);
+    playVictoryFanfare();
+  }
 
   return (
     <>
@@ -1572,21 +1576,23 @@ function FinalPage({
             multiline
             placeholder="我們承諾……（例如：發現疑似水下文化資產時原地拍照記錄並通報，絕不私自搬動破壞）"
           />
-          <div className={`final-status ${finalCorrect ? "success" : ""}`}>
+          {!finalCorrect && <button type="button" className="primary" onClick={submitFinal}>提交結案檢核</button>}
+          <div className={`final-status ${finalCorrect ? "success" : ""}`} role="status">
             {finalCorrect
               ? "🎉 恭喜結案成功！全隊已通過考驗，正式獲頒水下文化資產榮譽守護隊證書。"
-              : "完成船名、三項證據與守護承諾，即可解鎖合格證書。"}
+              : finalFeedback || "填好船名、三項證據與守護承諾後，按「提交結案檢核」。"}
           </div>
 
           {/* Certificate Studio: Unlocked when finalCorrect is true */}
-          {finalCorrect && (
+          {finalCorrect && (<>
+            <TeamSelfie team={answers.teamName ?? ""} members={answers.members ?? ""} pledge={pledge} />
             <CertificateStudio
               group={answers.teamGroup ?? ""}
               teamName={answers.teamName ?? ""}
               members={answers.members ?? ""}
               sessionNumber={sessionNumber}
             />
-          )}
+          </>)}
 
           <div className="download-list" style={{ marginTop: "32px" }}>
             {tasks.map((task) => (
