@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type Photo = { session: number; index: number; group: string; team: string; uploaded: string };
+type Photo = { session: number; index: number; group: string; team: string; members: string; pledge: string; uploaded: string };
 const route = "/api/check-in/";
 const photoUrl = (photo: Photo) => `${route}?session=${photo.session}&group=${photo.index}`;
 
@@ -45,17 +45,24 @@ export default function CheckInWall() {
   }
 
   return <section className="check-in-wall" aria-labelledby="check-in-wall-title">
-    <h2 id="check-in-wall-title">小組打卡牆</h2>
+    <p className="eyebrow">EXPEDITION FIELD NOTES</p>
+    <h2 id="check-in-wall-title">小組探險打卡牆</h2>
     <p>僅教師可見。開新場次不會清除以往的合照。</p>
     <button type="button" className="secondary" disabled={loading} onClick={() => void load()}>重新整理打卡牆</button>
     {error && <p role="alert">{error}</p>}
     {loading && <p role="status">處理中…</p>}
     {!loading && !photos.length && !error && <p>還沒有小組上傳合照。</p>}
     <div className="check-in-wall-grid">
-      {photos.map(photo => <article key={photoUrl(photo)}>
+      {photos.map(photo => <article className="check-in-card" key={photoUrl(photo)}>
+        <header><span>水下考古探險認證書</span><small>任務完成</small></header>
         <img src={photoUrl(photo)} alt={`${photo.team || photo.group}的小組合照`} loading="lazy" width="800" height="600" />
         <div>
+          <span className="check-in-card-label">小組隊名</span>
           <h3>{photo.team || photo.group}</h3>
+          <dl>
+            <dt>小組成員</dt><dd>{photo.members || "舊卡未留存"}</dd>
+            <dt>海洋守護承諾</dt><dd>{photo.pledge || "舊卡未留存"}</dd>
+          </dl>
           <p>第 {photo.session} 場 ・ {photo.group}</p>
           <time dateTime={photo.uploaded}>{new Date(photo.uploaded).toLocaleString("zh-TW", { timeZone:"Asia/Taipei" })}</time>
           <div><button type="button" className="secondary" disabled={loading} onClick={() => void remove(photo)}>移除照片</button></div>

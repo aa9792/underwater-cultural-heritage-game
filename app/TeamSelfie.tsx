@@ -24,7 +24,8 @@ export default function TeamSelfie({ team, members, pledge, group, session, clai
     try {
       const body = await (await fetch(photo)).blob();
       const result = await fetch(`/api/check-in/?session=${session}&group=${index}`, {
-        method: "POST", headers: { "Content-Type": "image/jpeg", "X-Group-Claimant": claimant }, body,
+        method: "POST", headers: { "Content-Type": "image/jpeg", "X-Group-Claimant": claimant,
+          "X-Check-In-Pledge": encodeURIComponent(pledge) }, body,
       });
       const data = await result.json();
       if (!result.ok) throw new Error(data.error);
@@ -136,9 +137,9 @@ export default function TeamSelfie({ team, members, pledge, group, session, clai
         <button type="button" className="primary" disabled={saving || saved} onClick={()=>void startCamera()}>{photo?"重新自拍":"開啟相機"}</button>}
     </div>
     {photo && camera === "off" && !saved && <div className="check-in-upload">
-      <label><input type="checkbox" checked={consent} disabled={saving} onChange={event => setConsent(event.target.checked)} /> 已依老師指示確認所有入鏡者均可留存這張合照。</label>
-      <button type="button" className="primary" disabled={!consent || saving || !session} onClick={() => void upload()}>{saving ? "上傳中…" : "上傳到教師打卡牆"}</button>
+      <label><input type="checkbox" checked={consent} disabled={saving} onChange={event => setConsent(event.target.checked)} /> 已依老師指示確認可以留存合照、隊名、成員姓名與守護承諾。</label>
+      <button type="button" className="primary" disabled={!consent || saving || !session} onClick={() => void upload()}>{saving ? "上傳中…" : "上傳完整紀念卡"}</button>
     </div>}
-    <p role="status">{note || "打卡是自選，不影響領證。只有按下上傳才會留存合照與隊名，供教師跨場次查看；不公開，也不把證書上的成員姓名和承諾一起上傳。"}</p>
+    <p role="status">{note || "打卡是自選，不影響領證。上傳後，合照、隊名、成員姓名和守護承諾會一起保存，僅供教師跨場次查看，不公開。"}</p>
   </section>;
 }

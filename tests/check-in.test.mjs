@@ -18,7 +18,7 @@ test("only the registered group can upload; teacher access and history are separ
     TEACHER_SESSION_TOKEN: "test-token",
     DB: { prepare: () => ({ bind: (group, token, number) => ({ first: async () =>
       group === "藍組" && token === claimant && number === session
-        ? { team:"海洋隊", completed:JSON.stringify(complete ? tasks : []) } : null }) }) },
+        ? { team:"海洋隊", members:"小海、小藍", completed:JSON.stringify(complete ? tasks : []) } : null }) }) },
     BUCKET: {
       put: async (key, body, options) => {
         assert.equal(options.onlyIf.etagDoesNotMatch, "*");
@@ -33,12 +33,14 @@ test("only the registered group can upload; teacher access and history are separ
   };
   const routes = {};
   runInNewContext(compiled, {
-    exports: routes, Response, URL, Uint8Array,
+    exports: routes, Response, URL, Uint8Array, TextEncoder,
     require: name => name === "cloudflare:workers" ? { env } : { groupNames: ["藍組"], taskCycle: tasks },
   });
   const url = "https://class.example/api/check-in/?session=2&group=1";
+  const pledge = "我們承諾不移動水下文物";
   const upload = (token = claimant, body = Uint8Array.of(255,216,255,0,255,217)) =>
-    routes.POST(new Request(url, { method:"POST", headers: { "X-Group-Claimant":token, "Content-Type":"image/jpeg" }, body }));
+    routes.POST(new Request(url, { method:"POST", headers: { "X-Group-Claimant":token,
+      "X-Check-In-Pledge":encodeURIComponent(pledge), "Content-Type":"image/jpeg" }, body }));
   assert.equal((await upload()).status, 403);
   complete = true;
   assert.equal((await upload(claimant, Uint8Array.of(1,2))).status, 400);
@@ -50,7 +52,11 @@ test("only the registered group can upload; teacher access and history are separ
   assert.equal((await routes.GET(new Request(url))).status, 401);
   assert.equal((await routes.GET(new Request(url, { headers }))).headers.get("content-type"), "image/jpeg");
   const list = await routes.GET(new Request(new URL(url).origin + "/api/check-in/", { headers }));
-  assert.equal((await list.json()).photos[0].session, 2);
+  const [card] = (await list.json()).photos;
+  assert.equal(card.session, 2);
+  assert.equal(card.team, "海洋隊");
+  assert.equal(card.members, "小海、小藍");
+  assert.equal(card.pledge, pledge);
   assert.equal((await routes.DELETE(new Request(url, { method:"DELETE", headers }))).status, 403);
   assert.equal((await routes.DELETE(new Request(url, { method:"DELETE", headers:{...headers, origin:new URL(url).origin} }))).status, 200);
   assert.equal((await routes.GET(new Request(url, { headers }))).status, 404);
