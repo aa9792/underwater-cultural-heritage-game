@@ -240,6 +240,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .rov-evidence-tray { padding:.75rem; margin:.75rem 0; border:1px solid #527596; border-radius:.75rem; }
 .rov-evidence-tray button:disabled { opacity:.6; cursor:not-allowed; }
 .rov-evidence-tray img { max-width:18rem; }
+.rov-area-picker { display:grid; grid-template-columns:minmax(0, 560px) minmax(0,1fr); gap:1rem; align-items:start; margin:1rem 0; }
+.rov-area-picker figure { margin:0; }
+.rov-area-map { position:relative; }
+.rov-area-map img { display:block; width:100%; height:auto; border-radius:.5rem; }
+.rov-area-picker figcaption { padding:.35rem 0; font-size:.875rem; color:#d5e9f6; }
+.rov-area-picker nav { display:grid; margin:0; gap:.45rem; }
+.rov-area-picker nav button { text-align:left; }
+.rov-simulator .rov-area-pin { position:absolute; transform:translate(-50%,-50%); display:grid; place-items:center; border:1px solid #182638; border-radius:50%; padding:0; width:clamp(23px,3.3vw,32px); min-height:0; aspect-ratio:1; font-size:.8rem; font-weight:800; color:#182638; background:#ffdc52; box-shadow:0 1px 4px #000a; }
+.rov-simulator .rov-area-pin:hover,.rov-simulator .rov-area-pin:focus-visible { outline:2px solid white; outline-offset:2px; }
+@media (max-width:720px) { .rov-area-picker { grid-template-columns:minmax(0,1fr); } }
 .teacher-rov-handoff { max-width:1100px; margin:.5rem auto; padding:.45rem .75rem; background:#e1effa; border-radius:.5rem; display:flex; align-items:center; gap:.5rem 1rem; flex-wrap:wrap; }
 .teacher-rov-handoff select { font:inherit; max-width:100%; }
 .rov-received-photos { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:.75rem; }

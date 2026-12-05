@@ -15,6 +15,15 @@ import { useEffect, useRef, useState } from "react";
 
 const R = Math.PI / 180;
 const underwaterStart = { x: 0, z: 0, depth: 17.6, yaw: 280 * R };
+// Positions on the 748 × 736 inset map. These indicate teaching areas, not wreck coordinates.
+const areaPins = [
+  [178,484], // 1 澎湖姑婆嶼，澎湖北側
+  [243,505], // 2 查母嶼南方，澎湖東側
+  [522,530], // 3 綠島外海
+  [231,548], // 4 將軍嶼東南方
+  [224,213], // 5 東引，馬祖圖框北側
+  [170,543], // 6 將軍澳
+] as const;
 const cells = ["A1", "A2", "A3", "B1", "B2", "B3"];
 type Position = { x: number; z: number; depth: number; yaw: number };
 type Shot = { cell: string; png: string };
@@ -124,6 +133,7 @@ export default function RovSimulator({ onComplete, recordKey, recipient, sending
   const [controllerStatus, setControllerStatus] = useState("尚未讀到手把");
   const mapping = useRef<{ id: string; bindings: AxisBinding[] } | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const simulator = useRef<HTMLElement>(null);
   const position = useRef<Position>({...underwaterStart});
   const aim = useRef<{ cell: string; distance: number; clue?: string } | null>(null);
   const calibrationActive = useRef(false);
@@ -183,6 +193,7 @@ export default function RovSimulator({ onComplete, recordKey, recipient, sending
     setLatestPhoto("");
     setMessage("");
     setZone(index);
+    requestAnimationFrame(()=>simulator.current?.scrollIntoView({ block:"start" }));
   }
 
   function toggleLight() {
@@ -373,7 +384,7 @@ export default function RovSimulator({ onComplete, recordKey, recipient, sending
   const goalBearing=(Math.atan2(goal.x-hud.x,goal.z-hud.z)/R+360)%360;
   const sweep=difficulty==="expert"?90:difficulty==="guided"?22.5:45;
 
-  return <section className="rov-simulator" onPointerDownCapture={()=>{if(!audio.current?.running)startAudio();}} onKeyDownCapture={()=>{if(!audio.current?.running)startAudio();}}>
+  return <section ref={simulator} className="rov-simulator" onPointerDownCapture={()=>{if(!audio.current?.running)startAudio();}} onKeyDownCapture={()=>{if(!audio.current?.running)startAudio();}}>
     <h2>船上 ROV 操控台{onComplete && area ? `｜${area.area}` : ""}</h2>
     {!area ? <>
       <p>選擇探索區域。ROV 從水下懸停開始，可先確認方位與深度，再開始搜尋。</p>
@@ -383,7 +394,21 @@ export default function RovSimulator({ onComplete, recordKey, recipient, sending
         <label>難度 <select value={difficulty} onChange={e=>setDifficulty(e.target.value)}><option value="guided">引導</option><option value="normal">標準</option><option value="expert">進階</option></select></label>
         <label><input type="checkbox" checked={fullMap} onChange={e=>setFullMap(e.target.checked)} /> 教師完整地圖</label>
       </div>}
-      <div className="rov-zones">{surveys.map(({area:name},i)=><button type="button" key={name} onClick={()=>launch(i)}>區域 {i+1}｜{name}</button>)}</div>
+      <div className="rov-area-picker">
+        <figure>
+          <div className="rov-area-map">
+            <img src="/rov-area-map.png" width={748} height={736} alt="臺灣水下文化資產調查海域圖，六個探索區位於澎湖、綠島與馬祖圖框" />
+            {areaPins.map(([x,y],i)=><button type="button" className="rov-area-pin" key={i}
+              style={{left:`${x/748*100}%`,top:`${y/736*100}%`}}
+              aria-label={`區域 ${i+1}：${surveys[i].area}`} title={surveys[i].area} onClick={()=>launch(i)}>{i+1}</button>)}
+          </div>
+          <figcaption>編號為教學選區示意，不是沉船的精確位置。</figcaption>
+        </figure>
+        <nav aria-label="探索區域清單">
+          <strong>選擇六個教學海域之一</strong>
+          {surveys.map(({area:name},i)=><button type="button" key={name} onClick={()=>launch(i)}>區域 {i+1}｜{name}</button>)}
+        </nav>
+      </div>
       <p>請記下選擇的探索區域。船身字樣是遊戲的辨識線索，不代表真實船體曾印有同樣的字樣；畫面也不是實址重建。</p>
     </> : <>
       <nav className="rov-zones" aria-label="ROV 影像模式">
