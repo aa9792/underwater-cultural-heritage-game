@@ -356,7 +356,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .large { margin: 0 0 55px clamp(25px, 6vw, 72px); }
 .rotation-table-wrap { margin: 10px clamp(25px, 6vw, 72px) 45px; padding: 30px; border-radius: 18px; background: #edf5f2; border: 1px solid var(--line); }
 .rotation-table-wrap h2 { margin: 4px 0 22px; }
-.rotation-table { display: grid; grid-template-columns: 64px repeat(6, minmax(92px, 1fr)); border: 1px solid #bcd1cd; border-radius: 12px; overflow-x: auto; background: white; }
+.rotation-table { display: grid; grid-template-columns: 64px repeat(7, minmax(92px, 1fr)); border: 1px solid #bcd1cd; border-radius: 12px; overflow-x: auto; background: white; }
+.table-row .review-cell { background:#f1f4f7; color:#475569; }
 .rotation-table .table-head { padding: 11px 10px; background: var(--deep); color: white; font-size: 12px; font-weight: 800; text-align: center; }
 .table-row { display: contents; }
 .table-row b, .table-row span { padding: 13px 8px; border-top: 1px solid #d7e4e1; border-right: 1px solid #d7e4e1; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 12px; line-height: 1.45; }

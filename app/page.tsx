@@ -5,7 +5,7 @@ import CertificateStudio from "./CertificateStudio";
 import type { RovEvidence } from "../lib/rov3d/handoff";
 import { ClassroomGuide, SandBoxGuide } from "./ClassroomGuide";
 import { playSuccessChime, playVictoryFanfare, playMorseSequence } from "./audio";
-import { groupNames, groupTaskSequences, taskCycle } from "../lib/groupRoutes";
+import { groupNames, groupRoundSchedules, groupTaskSequences, roundNumbers } from "../lib/groupRoutes";
 import { checkSurvey, surveyCells } from "../lib/rov3d/survey";
 
 type Answers = Record<string, string>;
@@ -27,6 +27,7 @@ const tabs = [
 ];
 
 const stationNames: Record<string, string> = {
+  review: "整理紀錄／換站",
   rov: "ROV海底定位",
   image: "影像偵察",
   heritage: "時間膠囊",
@@ -554,10 +555,11 @@ export default function Home() {
   const selectedSequence = groupTaskSequences[selectedGroup] ?? [];
   const currentRouteTask = selectedSequence.find((taskId) => !completed.includes(taskId)) ?? "";
   const isTaskUnlocked = (taskId: string) =>
-    Boolean(selectedGroup) && (completed.includes(taskId) || taskId === currentRouteTask);
+    Boolean(selectedGroup) && (taskId !== "artifact" || completed.includes("rov")) &&
+    (completed.includes(taskId) || taskId === currentRouteTask);
   const activeTaskLocked = Boolean(currentTask && !isTaskUnlocked(currentTask.id));
   const finalLocked = active === "final" && completed.length < tasks.length;
-  const selectedRound = selectedSequence.indexOf(currentRouteTask) + 1;
+  const selectedRound = (groupRoundSchedules[selectedGroup]?.indexOf(currentRouteTask) ?? -1) + 1;
   const currentStation = currentRouteTask;
   const rovAllowed = currentStation === "rov";
   const rovSelectedCells = (answers.rovSurveyCells ?? "").split("|").filter(Boolean);
@@ -933,7 +935,7 @@ export default function Home() {
                 <section>
                   <p className="eyebrow">任務目標</p>
                   <h2>你們不是尋寶者，<br />而是遺址調查員。</h2>
-                  <p>每完成一個分頁並通過檢核，就能取得一枚檔案碎片。每輪只有一組可以進行ROV，其他三組依輪轉表完成不同的陸上任務。</p>
+                  <p>每完成一關並通過檢核，就能取得一枚檔案碎片。每輪最多一組操作 ROV；各組在 ROV 過關後才進入文物鑑識與保存。</p>
                 </section>
                 <ol className="steps">
                   <li><b>01</b><span><strong>填寫調查隊資料</strong>輸入小組與三位成員姓名。</span></li>
@@ -977,21 +979,21 @@ export default function Home() {
                 </div>
               </section>
               <div className="rotation-table-wrap">
-                <p className="eyebrow">六組輪轉表｜每輪一關</p>
+                <p className="eyebrow">六組七輪｜每組六關</p>
                 <h2>一次只有一組進行ROV</h2>
                 <div className="rotation-table" role="table" aria-label="六組任務輪轉表">
-                  <div className="table-head">組別</div>{taskCycle.map((task, i) => <div className="table-head" key={task}>第 {i + 1} 輪</div>)}
-                  {Object.entries(groupTaskSequences).map(([group, stations]) => (
+                  <div className="table-head">組別</div>{roundNumbers.map(round => <div className="table-head" key={round}>第 {round} 輪</div>)}
+                  {Object.entries(groupRoundSchedules).map(([group, stations]) => (
                     <div className="table-row" key={group}>
                       <b>{group}</b>
-                      {stations.map((station, index) => <span key={`${group}-${index}`} className={station === "rov" ? "rov-cell" : ""}>{stationNames[station]}</span>)}
+                      {stations.map((station, index) => <span key={`${group}-${index}`} className={station === "rov" ? "rov-cell" : station === "review" ? "review-cell" : ""}>{stationNames[station]}</span>)}
                     </div>
                   ))}
                 </div>
-                <p className="rotation-note">每組從不同關卡出發，六關各做一次。實體換站請等教師口令，提早完成可整理本輪紀錄。</p>
+                <p className="rotation-note">每組過六關，另有一輪整理紀錄，不計入闖關。完成 ROV 後，等教師換站口令，再帶兩格文物照片去文物鑑識與保存站。</p>
               </div>
               <button className="primary large" onClick={startGroupRoute}>
-                {selectedGroup ? currentRouteTask ? `前往${selectedGroup}第 ${selectedRound} 關` : "前往最終檔案" : "選擇組別後開始任務"} <span>→</span>
+                {selectedGroup ? currentRouteTask ? `前往第 ${selectedRound} 輪任務：${stationNames[currentRouteTask]}` : "前往最終檔案" : "選擇組別後開始任務"} <span>→</span>
               </button>
             </>
           )}
@@ -1276,7 +1278,7 @@ export default function Home() {
               <section className="rov-station-notice" aria-labelledby="sandbox-suction-title">
                 <h2 id="sandbox-suction-title">實體考古沙盒｜使用模擬吸泥器前，先找關主老師</h2>
                 <ol>
-                  <li><strong>先定位：</strong>對照下方兩張 ROV 文物照片，把沙盒北向對齊，請定位員指出兩格的位置。還沒輪到 ROV 的小組，改用老師提供的兩格示範照片。</li>
+                  <li><strong>先定位：</strong>完成 ROV 後，對照下方兩張文物照片，把沙盒北向對齊，請定位員指出兩格的位置。照片若未顯示，請找關主協助確認。</li>
                   <li><strong>只清表層：</strong>關主確認器材可用於本次介質並示範後，清理員在指定的挖掘格短時間清理鬆散表層。吸嘴不要碰到文物，不要跨隔板，不吸水、濕砂或石粒。若器材不適用，就改用軟刷和小匙。</li>
                   <li><strong>一露出輪廓就停：</strong>關掉吸泥器，不挪動文物。請紀錄員放上比例尺和指北卡，在原位拍照或畫圖，記下格位與朝向。記錄完再依老師指示復原沙盒。</li>
                 </ol>

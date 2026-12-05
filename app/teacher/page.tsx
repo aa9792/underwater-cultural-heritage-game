@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ClassroomGuide, CourseSchedule } from "../ClassroomGuide";
 import RovSimulator from "../RovSimulator";
 import type { RovEvidence } from "../../lib/rov3d/handoff";
-import { groupNames, groupRoutes, groupTaskSequences } from "../../lib/groupRoutes";
+import { groupNames, groupRoundSchedules, groupRoutes, groupTaskSequences } from "../../lib/groupRoutes";
 
 type GroupProgress = {
   group: string;
@@ -229,12 +229,12 @@ export default function TeacherPage() {
                 <b>{completedTasks.length}<i>／6</i></b>
               </div>
               <div className="teacher-route">
-                {sequence.map((taskId, index) => {
+                {sequence.map((taskId) => {
                   const done = completedTasks.includes(taskId);
                   const current = taskId === currentTaskId;
                   return (
                     <div key={taskId} className={`${done ? "done" : ""} ${current ? "current" : ""}`}>
-                      <span>{index + 1}</span>
+                      <span>第 {groupRoundSchedules[groupName].indexOf(taskId) + 1} 輪</span>
                       <b>{taskNames[taskId]}</b>
                       <i>{done ? "✓" : current ? "進行中" : "鎖"}</i>
                     </div>
