@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { groupNames } from "../lib/groupRoutes";
 
-export default function TeamSelfie({ team, members, pledge, group, session, claimant }: {
-  team: string; members: string; pledge: string; group: string; session?: number | null; claimant: string;
+export default function TeamSelfie({ team, members, pledge, group, session, claimant, preview = false }: {
+  team: string; members: string; pledge: string; group: string; session?: number | null; claimant: string; preview?: boolean;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -18,7 +18,7 @@ export default function TeamSelfie({ team, members, pledge, group, session, clai
 
   async function upload() {
     const index = groupNames.findIndex(name => name === group) + 1;
-    if (!photo || !consent || !session || !index || !claimant || saving || saved) return;
+    if (preview || !photo || !consent || !session || !index || !claimant || saving || saved) return;
     setSaving(true);
     setNote("");
     try {
@@ -136,10 +136,10 @@ export default function TeamSelfie({ team, members, pledge, group, session, clai
       </> : camera==="starting" ? <button type="button" className="secondary" onClick={stopCamera}>取消開啟相機</button> :
         <button type="button" className="primary" disabled={saving || saved} onClick={()=>void startCamera()}>{photo?"重新自拍":"開啟相機"}</button>}
     </div>
-    {photo && camera === "off" && !saved && <div className="check-in-upload">
+    {photo && camera === "off" && !saved && !preview && <div className="check-in-upload">
       <label><input type="checkbox" checked={consent} disabled={saving} onChange={event => setConsent(event.target.checked)} /> 已依老師指示確認可以留存合照、隊名、成員姓名與守護承諾。</label>
       <button type="button" className="primary" disabled={!consent || saving || !session} onClick={() => void upload()}>{saving ? "上傳中…" : "上傳完整紀念卡"}</button>
     </div>}
-    <p role="status">{note || "打卡是自選，不影響領證。上傳後，合照、隊名、成員姓名和守護承諾會一起保存，僅供教師跨場次查看，不公開。"}</p>
+    <p role="status">{note || (preview ? "教師預覽：可試拍，照片只暫存在這個畫面，不會上傳。" : "打卡是自選，不影響領證。上傳後，合照、隊名、成員姓名和守護承諾會一起保存，僅供教師跨場次查看，不公開。")}</p>
   </section>;
 }

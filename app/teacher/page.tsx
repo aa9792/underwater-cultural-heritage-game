@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ClassroomGuide, CourseSchedule } from "../ClassroomGuide";
 import RovSimulator from "../RovSimulator";
 import CheckInWall from "./CheckInWall";
+import StudentPreviewPanel from "./StudentPreviewPanel";
 import { classroomLevels, isClassroomLevel, levels, type LearningLevel } from "../../lib/learningLevels";
 import type { RovEvidence } from "../../lib/rov3d/handoff";
 import { artifactCaseFor } from "../../lib/artifactCases";
@@ -33,7 +34,7 @@ export default function TeacherPage() {
   const [groups, setGroups] = useState<GroupProgress[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [teacherView, setTeacherView] = useState<"progress" | "classroom" | "schedule" | "rov" | "check-in">("progress");
+  const [teacherView, setTeacherView] = useState<"progress" | "classroom" | "schedule" | "rov" | "check-in" | "preview">("progress");
   const [sessionNumber, setSessionNumber] = useState(1);
   const [level, setLevel] = useState<LearningLevel>("legacy");
   const [newLevel, setNewLevel] = useState("");
@@ -189,6 +190,7 @@ export default function TeacherPage() {
         <button type="button" aria-pressed={teacherView === "classroom"} onClick={() => setTeacherView("classroom")}>課堂學習</button>
         <button type="button" aria-pressed={teacherView === "schedule"} onClick={() => setTeacherView("schedule")}>課程流程</button>
         <button type="button" aria-pressed={teacherView === "check-in"} onClick={() => setTeacherView("check-in")}>打卡牆</button>
+        <button type="button" aria-pressed={teacherView === "preview"} onClick={() => setTeacherView("preview")}>學生畫面預覽</button>
         <button type="button" aria-pressed={teacherView === "rov"} onClick={() => {
           if (teacherView !== "rov") {
             setTeacherView("rov");
@@ -197,7 +199,7 @@ export default function TeacherPage() {
         }}>ROV 模擬</button>
       </nav>
       {error ? <div className="teacher-error">{error}</div> : null}
-      {teacherView === "check-in" ? <CheckInWall /> : teacherView === "rov" ? <>
+      {teacherView === "preview" ? <StudentPreviewPanel currentLevel={level} /> : teacherView === "check-in" ? <CheckInWall /> : teacherView === "rov" ? <>
         <div className="teacher-rov-handoff">
           <label>第 {sessionNumber} 場｜證據接收組別{" "}
             <select value={rovGroup} disabled={rovSending} onChange={event=>{

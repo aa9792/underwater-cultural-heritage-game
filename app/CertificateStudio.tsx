@@ -17,6 +17,7 @@ interface CertificateStudioProps {
   teamName: string;
   members: string;
   sessionNumber?: number | null;
+  preview?: boolean;
 }
 
 export default function CertificateStudio({
@@ -24,6 +25,7 @@ export default function CertificateStudio({
   teamName,
   members,
   sessionNumber = 1,
+  preview = false,
 }: CertificateStudioProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -229,7 +231,7 @@ export default function CertificateStudio({
           type="button"
           className="cert-btn primary"
           onClick={handleDownloadPdf}
-          disabled={downloading}
+          disabled={downloading || preview}
           title="下載符合國際標準 A4 Landscape 高解析度 PDF 文件"
         >
           <span>📄</span> <strong>下載 PDF 證書</strong> <small>(A4 向量解析版)</small>
@@ -239,7 +241,7 @@ export default function CertificateStudio({
           type="button"
           className="cert-btn secondary"
           onClick={handleDownloadPng}
-          disabled={downloading}
+          disabled={downloading || preview}
           title="下載 2400x1700 高畫質 PNG 圖片"
         >
           <span>🖼️</span> <strong>下載 高畫質圖片</strong> <small>(PNG)</small>
@@ -249,6 +251,7 @@ export default function CertificateStudio({
           type="button"
           className="cert-btn outline"
           onClick={handlePrint}
+          disabled={preview}
           title="直接在瀏覽器呼叫列印或另存為 PDF"
         >
           <span>🖨️</span> <strong>直接列印 / 預覽</strong>
@@ -259,7 +262,7 @@ export default function CertificateStudio({
             type="button"
             className="cert-btn special"
             onClick={handleBatchDownloadAll}
-            disabled={downloading}
+            disabled={downloading || preview}
             title="一鍵為小組內每一位成員依序下載個人 PDF 證書"
           >
             <span>📦</span> <strong>一鍵下載全組成員 PDF</strong> <small>({memberList.length} 人)</small>
