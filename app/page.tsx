@@ -5,6 +5,7 @@ import CertificateStudio from "./CertificateStudio";
 import RovStudentControls from "./RovStudentControls";
 import TeamSelfie from "./TeamSelfie";
 import { artifactCaseFor } from "../lib/artifactCases";
+import { historyQuestions, shipHistories } from "../lib/shipHistories";
 import type { RovEvidence } from "../lib/rov3d/handoff";
 import { ClassroomGuide, SandBoxGuide } from "./ClassroomGuide";
 import { playSuccessChime, playVictoryFanfare, playMorseSequence } from "./audio";
@@ -517,6 +518,7 @@ export default function Home() {
   const [receivedRov, setReceivedRov] = useState<{ scope: string; evidence: RovEvidence } | null>(null);
   const rovEvidence = receivedRov?.scope === evidenceScope ? receivedRov.evidence : null;
   const artifactCase = useMemo(() => artifactCaseFor(sessionNumber, selectedGroup, rovEvidence?.zone), [sessionNumber, selectedGroup, rovEvidence?.zone]);
+  const shipHistory = artifactCase ? shipHistories[artifactCase.id] : null;
   const [evidenceError,setEvidenceError]=useState("");
 
   useEffect(() => {
@@ -614,11 +616,8 @@ export default function Home() {
       },
       heritage: {
         ok:
-          answers.heritageYear === "1901年" &&
-          answers.heritagePlace === "馬祖東引海域" &&
-          answers.heritageCause === "濃霧造成視線不良，船隻因此觸礁" &&
-          answers.heritageFinds === "船體零件與約800噸不明貨物" &&
-          answers.heritageMeaning === "促成英國在東引建造燈塔，提升航海安全",
+          !!artifactCase && !!shipHistory && shipHistory.facts.every((fact, index) =>
+            answers[`${artifactCase.answerKey}:history:${index}`] === fact),
         hint: "至少有一項重要訊息擷取錯誤。答案都藏在故事裡，請回到相對應的故事段落再讀一次。",
       },
       tools: {
@@ -1067,38 +1066,29 @@ export default function Home() {
           )}
 
           {active === "heritage" && !activeTaskLocked && (
-            <TaskLayout number={missionNumber("heritage", "02")} title="沉沒的時間膠囊" subtitle="閱讀蘇布倫號的故事，擷取沉船檔案中的重要訊息">
-              <p>這是共通的檔案閱讀範例；本組結案請使用自己案件的照片與文物證據。</p>
-              <div className="story-file">
-                <article>
-                  <p className="story-lead">濃霧中的蘇布倫號</p>
-                  <p>1901年，一艘名為「蘇布倫號」的船航行到馬祖東引海域。海面漸漸被濃霧包圍，原本清楚的海岸與礁石變得難以辨認。濃霧造成視線不良，船員很難看清前方航路。蘇布倫號最後撞上礁石並沉沒，船上的航程就此停在東引海域。</p>
-                  <p>多年後，人們調查這處沉船遺址，記錄到船體零件，以及船上約800噸身分不明的貨物。這些貨物究竟是什麼，仍需要更多研究才能回答。</p>
-                  <p>蘇布倫號留下的影響不只是一艘沉船。為了改善船隻在這片海域航行的安全，英國後來在東引建造燈塔。燈塔能在能見度不佳時提供航行指引，也使這場事故成為人們重視航海安全的重要提醒。</p>
-                </article>
-              </div>
-
-              <div className="reading-mission">
-                <span>訊息擷取任務</span>
-                <h3>從故事中找出正確資料，解除五道檔案鎖</h3>
-                <p>每一題的正確選項都能在故事原文找到。五題全部正確才能取得碎片。</p>
-              </div>
-
-              <Question title="檔案鎖 01｜蘇布倫號在哪一年發生沉船事故？">
-                <Choice value={answers.heritageYear ?? ""} answer="1901年" options={["1892年", "1895年", "1901年", "1942年"]} onChange={(v) => update("heritageYear", v)} />
-              </Question>
-              <Question title="檔案鎖 02｜蘇布倫號沉沒在哪一處海域？">
-                <Choice value={answers.heritagePlace ?? ""} answer="馬祖東引海域" options={["綠島外海", "澎湖姑婆嶼海域", "馬祖東引海域", "臺灣西南海域"]} onChange={(v) => update("heritagePlace", v)} />
-              </Question>
-              <Question title="檔案鎖 03｜故事指出沉船事故的主要原因是什麼？">
-                <Choice value={answers.heritageCause ?? ""} answer="濃霧造成視線不良，船隻因此觸礁" options={["颱風使船隻失去動力", "濃霧造成視線不良，船隻因此觸礁", "戰爭攻擊造成船體破裂", "船上貨物突然起火"]} onChange={(v) => update("heritageCause", v)} />
-              </Question>
-              <Question title="檔案鎖 04｜調查人員在沉船資料中記錄到什麼？">
-                <Choice value={answers.heritageFinds ?? ""} answer="船體零件與約800噸不明貨物" options={["絲綢、茶葉與乘客用品", "陶器、瓷器與磚瓦", "船體零件與約800噸不明貨物", "砲彈與日式青花瓷片"]} onChange={(v) => update("heritageFinds", v)} />
-              </Question>
-              <Question title="檔案鎖 05｜蘇布倫號的事故後來帶來什麼重要影響？">
-                <Choice value={answers.heritageMeaning ?? ""} answer="促成英國在東引建造燈塔，提升航海安全" options={["促成英國在東引建造燈塔，提升航海安全", "使東引停止所有船隻航行", "讓沉船貨物立刻被全部打撈", "證明沉船只是沒有價值的廢棄物"]} onChange={(v) => update("heritageMeaning", v)} />
-              </Question>
+            <TaskLayout number={missionNumber("heritage", "02")} title="沉沒的時間膠囊" subtitle="閱讀本組 ROV 案件的真實沉船故事">
+              {artifactCase && shipHistory ? <>
+                <div className="story-file"><article>
+                  <p className="story-lead">{artifactCase.code}｜{artifactCase.ship}</p>
+                  <p>{shipHistory.story}</p>
+                  <p>地點以公開史料的實際遺址為準；ROV 模擬地形與探方是教學設計。</p>
+                  <p>資料來源：<a href={shipHistory.source} target="_blank" rel="noreferrer">文化部文化資產局｜{artifactCase.ship}調查資料</a></p>
+                </article></div>
+                <div className="reading-mission">
+                  <span>訊息擷取任務</span>
+                  <h3>依本組故事解除五道檔案鎖</h3>
+                  <p>若資料只提供推定年代，就不要把它寫成確切年份。</p>
+                </div>
+                {historyQuestions.map((question, index) => {
+                  const key = `${artifactCase.answerKey}:history:${index}`;
+                  const options = [shipHistory.facts[index], ...Object.values(shipHistories)
+                    .filter(history => history !== shipHistory).slice(0, 3).map(history => history.facts[index])];
+                  const offset = (artifactCase.zone + index) % options.length;
+                  return <Question title={`檔案鎖 0${index + 1}｜${question}`} key={key}>
+                    <Choice value={answers[key] ?? ""} options={[...options.slice(offset), ...options.slice(0, offset)]} onChange={v => update(key, v)} />
+                  </Question>;
+                })}
+              </> : <p>請先選擇小組，等候本組案卷載入。</p>}
             </TaskLayout>
           )}
 
