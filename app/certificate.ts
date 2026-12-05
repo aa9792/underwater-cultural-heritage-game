@@ -438,7 +438,7 @@ export function drawCertificate(
     { title: "考古工具", frag: "聲納探測", icon: "⌁" },
     { title: "ROV任務", frag: "海底定位", icon: "⊕" },
     { title: "電報解密", frag: "SOS譯碼", icon: "•••" },
-    { title: "文物鑑識", frag: "廣丙艦證物", icon: "⬡" },
+    { title: "文物鑑識", frag: "文物證據", icon: "⬡" },
   ];
 
   const totalBadgesWidth = 1760;

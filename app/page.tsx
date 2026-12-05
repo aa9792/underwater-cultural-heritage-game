@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import CertificateStudio from "./CertificateStudio";
 import RovStudentControls from "./RovStudentControls";
+import { artifactCaseFor } from "../lib/artifactCases";
 import type { RovEvidence } from "../lib/rov3d/handoff";
 import { ClassroomGuide, SandBoxGuide } from "./ClassroomGuide";
 import { playSuccessChime, playVictoryFanfare, playMorseSequence } from "./audio";
@@ -107,7 +108,7 @@ function Choice({
   onChange,
 }: {
   value: string;
-  answer: string;
+  answer?: string;
   options: string[];
   onChange: (value: string) => void;
 }) {
@@ -518,6 +519,7 @@ export default function Home() {
   const currentTask = tasks.find((task) => task.id === active);
   const progress = Math.round((completed.length / tasks.length) * 100);
   const selectedGroup = claimedGroup;
+  const artifactCase = useMemo(() => artifactCaseFor(sessionNumber, selectedGroup), [sessionNumber, selectedGroup]);
   const evidenceScope = `${sessionNumber}:${selectedGroup}`;
   const [receivedRov, setReceivedRov] = useState<{ scope: string; evidence: RovEvidence } | null>(null);
   const rovEvidence = receivedRov?.scope === evidenceScope ? receivedRov.evidence : null;
@@ -648,12 +650,12 @@ export default function Home() {
       },
       artifact: {
         ok:
-          answers.artifactShip === "廣丙艦" &&
+          Boolean(artifactCase && answers[artifactCase.answerKey] === artifactCase.ship) &&
           answers.artifactAction === "原地拍照、記錄位置並通報主管機關",
-        hint: "砲彈與日式青花瓷片指向哪艘船？發現遺物時應先做什麼？",
+        hint: "請用兩項以上線索交叉比對《沈船資料》，並檢查發現遺物時的正確做法。",
       },
     }),
-    [answers, rovEvidence],
+    [answers, rovEvidence, artifactCase],
   );
 
   const finishTask = () => {
@@ -1295,14 +1297,14 @@ export default function Home() {
               <SandBoxGuide />
               <div className="evidence-card">
                 <span>未知沉船證物袋</span>
-                <p>銅製品　／　砲彈　／　日式青花瓷片　／　白釉瓷盤</p>
-                <p>沙盒實作完成後，請以下方這組證物袋的線索作答；它不一定與你們的 ROV 沉船相同。</p>
+                <p>{artifactCase?.clues.join("　／　") ?? "正在確認本組題目…"}</p>
+                <p>沙盒實作完成後，翻查老師提供的《沈船資料》，找出至少兩項吻合的線索。證物袋不一定與你們的 ROV 沉船相同。</p>
               </div>
               <Question title="這組證物最可能來自哪艘沉船？">
-                <Choice value={answers.artifactShip ?? ""} answer="廣丙艦" options={["綠島一號", "博卡喇汽輪", "廣丙艦", "山藤丸號"]} onChange={(v) => update("artifactShip", v)} />
+                {artifactCase && <Choice value={answers[artifactCase.answerKey] ?? ""} options={artifactCase.options} onChange={(v) => update(artifactCase.answerKey, v)} />}
               </Question>
               <Question title="發現疑似水下文物時，應採取什麼行動？">
-                <Choice value={answers.artifactAction ?? ""} answer="原地拍照、記錄位置並通報主管機關" options={["帶回家保存", "公開精確座標邀請大家參觀", "原地拍照、記錄位置並通報主管機關"]} onChange={(v) => update("artifactAction", v)} />
+                <Choice value={answers.artifactAction ?? ""} options={["帶回家保存", "公開精確座標邀請大家參觀", "原地拍照、記錄位置並通報主管機關"]} onChange={(v) => update("artifactAction", v)} />
               </Question>
             </TaskLayout>
           )}
