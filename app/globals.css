@@ -895,18 +895,35 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .locked-panel p { color: var(--muted); margin-bottom: 25px; }
 .final-status { padding: 18px; background: #edf3f1; color: #667b7e; border-radius: 12px; margin: 22px 0; text-align: center; }
 .final-status.success { background: var(--lime); color: #315a42; font-weight: 900; }
-.team-selfie { margin:1.25rem 0; padding:clamp(.8rem,2vw,1.5rem); color:#edf7ff; background:#0b3051; border-radius:1rem; }
-.team-selfie h2 { margin:0 0 .8rem; color:#ffdc52; font-size:clamp(1.2rem,2.5vw,1.6rem); }
-.team-selfie-layout { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:1rem; align-items:start; }
-.team-selfie-frame { aspect-ratio:4/3; display:grid; place-items:center; overflow:hidden; border:3px solid #ffdc52; border-radius:.8rem; background:#061e33; }
-.team-selfie-frame p { padding:.5rem; text-align:center; }
+.team-selfie { margin:1.25rem 0; color:#184559; }
+.team-cert { --cert-gold:#8a682b; position:relative; isolation:isolate; overflow:hidden; padding:clamp(1rem,3.6vw,2.75rem); color:#184559; border:2px solid var(--cert-gold); outline:1px solid #ac9056; outline-offset:-8px; background:linear-gradient(125deg,#c8e8ec 0%,#f5faf9 63%,#d4eae7 100%); }
+.team-cert-radar,.team-cert-waves { position:absolute; z-index:-1; pointer-events:none; color:#73b2c3; }
+.team-cert-radar { top:-10%; right:-4%; width:32%; opacity:.32; }
+.team-cert-waves { bottom:0; left:0; width:100%; height:28%; fill:none; stroke:currentColor; opacity:.38; }
+.team-cert-heading { display:grid; gap:.4rem; text-align:center; border-bottom:1px solid #a58746; padding-bottom:.85rem; margin-bottom:1rem; }
+.team-cert-heading > strong { color:var(--cert-gold); }
+.team-cert-heading > span { color:#346273; font-size:.78rem; letter-spacing:.08em; }
+.team-cert-heading h2 { margin:0; color:var(--cert-gold); font-size:clamp(1.5rem,4.2vw,3.05rem); line-height:1.15; font-weight:900; }
+.team-cert-heading p { margin:0; font-weight:800; }
+.team-selfie-layout { display:grid; grid-template-columns:minmax(0,1.36fr) minmax(0,1fr); gap:clamp(.65rem,2.5vw,1.65rem); align-items:start; }
+.team-cert-photo { margin:0; }
+.team-cert-photo figcaption { margin-top:.45rem; color:var(--cert-gold); font-size:.82rem; }
+.team-selfie-frame { position:relative; aspect-ratio:4/3; display:grid; place-items:center; overflow:hidden; border:2px solid #9b7838; outline:1px solid #83afba; outline-offset:-8px; background:#e2f1f2; }
+.team-selfie-frame p { display:grid; gap:.4rem; margin:0; padding:.5rem; text-align:center; color:#356878; }
+.team-selfie-frame p strong { font-size:clamp(1rem,2vw,1.4rem); }
+.team-selfie-frame p span { font-size:.8rem; letter-spacing:.05em; }
 .team-selfie-frame video,.team-selfie-frame img { width:100%; height:100%; object-fit:cover; }
 .team-selfie-frame video { transform:scaleX(-1); }
 .team-selfie-frame video[hidden] { display:none; }
-.team-selfie-details { display:grid; gap:.75rem; margin:0; overflow-wrap:anywhere; }
-.team-selfie-details > div { padding:.65rem .8rem; border-radius:.55rem; background:#ffffff12; }
-.team-selfie-details dt { font-weight:800; color:#ffdc52; }
-.team-selfie-details dd { margin:.25rem 0 0; white-space:pre-wrap; }
+.team-selfie-details { display:grid; margin:0; overflow-wrap:anywhere; }
+.team-selfie-details > div { padding:.65rem 0; border-bottom:1px solid #88b4bd; }
+.team-selfie-details > div:last-child { border-bottom:0; }
+.team-selfie-details dt { font-size:.8rem; font-weight:700; color:var(--cert-gold); }
+.team-selfie-details dd { margin:.25rem 0 0; font-size:1rem; line-height:1.55; white-space:pre-wrap; }
+.team-selfie-details > div:first-child dd { font-size:clamp(1.25rem,2.7vw,2rem); font-weight:850; line-height:1.2; }
+.team-cert-footer { display:flex; justify-content:space-between; align-items:center; gap:.8rem; margin-top:.7rem; padding-top:.65rem; border-top:1px solid #a58746; }
+.team-cert-footer small { display:block; margin-top:.25rem; color:#346273; }
+.team-cert-footer svg { flex:0 0 auto; width:clamp(52px,7vw,85px); color:var(--cert-gold); }
 .team-selfie .task-actions { margin-top:.8rem; }
 .team-selfie > p { margin:.65rem 0 0; }
 @media(max-width:600px) { .team-selfie-layout { grid-template-columns:minmax(0,1fr); } }
