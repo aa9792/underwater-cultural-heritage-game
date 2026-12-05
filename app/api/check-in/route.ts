@@ -27,16 +27,21 @@ export async function GET(request: Request) {
       return photo ? new Response(photo.body, { headers: { ...headers, "Content-Type": "image/jpeg" } })
         : json({ error: "找不到照片" }, 404);
     }
-    const cursor = params.get("cursor") || undefined;
-    const page = await env.BUCKET.list({ prefix, cursor, limit: 24, include: ["customMetadata"] });
-    const photos = page.objects.flatMap(object => {
+    const current = await env.DB.prepare("SELECT session_number AS session FROM activity_session WHERE key = 'current'").first<{ session: number }>();
+    const requested = Number(params.get("cursor") ?? current?.session ?? 1);
+    if (!Number.isSafeInteger(requested) || requested < 1) return json({ error: "場次頁碼無效" }, 400);
+    const start = Math.min(requested, current?.session ?? 1);
+    const end = Math.max(1, start - 11);
+    const pages = await Promise.all(Array.from({ length: start - end + 1 }, (_, offset) =>
+      env.BUCKET.list({ prefix: `${prefix}${start - offset}/`, limit: groupNames.length, include: ["customMetadata"] })));
+    const photos = pages.flatMap(page => page.objects).flatMap(object => {
       const match = /^(\d+)\/(\d+)\.jpg$/.exec(object.key.slice(prefix.length));
       if (!match || !groupAt(Number(match[2]))) return [];
       return [{ session: Number(match[1]), index: Number(match[2]), group: groupAt(Number(match[2])),
         team: object.customMetadata?.team ?? "", members: object.customMetadata?.members ?? "",
         pledge: object.customMetadata?.pledge ?? "", uploaded: object.uploaded.toISOString() }];
     }).sort((a,b) => b.uploaded.localeCompare(a.uploaded));
-    return json({ photos, cursor: page.truncated ? page.cursor : null });
+    return json({ photos, cursor: end > 1 ? String(end - 1) : null });
   } catch { return json({ error: "暫時無法讀取打卡牆" }, 503); }
 }
 

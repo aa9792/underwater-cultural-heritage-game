@@ -16,7 +16,7 @@ test("only the registered group can upload; teacher access and history are separ
   const tasks = ["image", "heritage", "tools", "rov", "morse", "artifact"];
   const env = {
     TEACHER_SESSION_TOKEN: "test-token",
-    DB: { prepare: () => ({ bind: (group, token, number) => ({ first: async () =>
+    DB: { prepare: () => ({ first: async () => ({ session }), bind: (group, token, number) => ({ first: async () =>
       group === "藍組" && token === claimant && number === session
         ? { team:"海洋隊", members:"小海、小藍", completed:JSON.stringify(complete ? tasks : []) } : null }) }) },
     BUCKET: {
@@ -27,7 +27,7 @@ test("only the registered group can upload; teacher access and history are separ
         return files.get(key);
       },
       get: async key => files.get(key),
-      list: async () => ({ objects: [...files.values()], truncated: false }),
+      list: async ({ prefix }) => ({ objects: [...files.values()].filter(file => file.key.startsWith(prefix)), truncated: false }),
       delete: async key => files.delete(key),
     },
   };
@@ -57,6 +57,12 @@ test("only the registered group can upload; teacher access and history are separ
   assert.equal(card.team, "海洋隊");
   assert.equal(card.members, "小海、小藍");
   assert.equal(card.pledge, pledge);
+  session = 14;
+  const newest = await (await routes.GET(new Request(new URL(url).origin + "/api/check-in/", { headers }))).json();
+  assert.equal(newest.cursor, "2");
+  assert.equal(newest.photos.length, 0);
+  const earlier = await (await routes.GET(new Request(new URL(url).origin + "/api/check-in/?cursor=2", { headers }))).json();
+  assert.equal(earlier.photos[0].session, 2);
   assert.equal((await routes.DELETE(new Request(url, { method:"DELETE", headers }))).status, 403);
   assert.equal((await routes.DELETE(new Request(url, { method:"DELETE", headers:{...headers, origin:new URL(url).origin} }))).status, 200);
   assert.equal((await routes.GET(new Request(url, { headers }))).status, 404);
