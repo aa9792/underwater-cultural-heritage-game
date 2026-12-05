@@ -16,6 +16,21 @@ test("previews and unconfigured deployments cannot reach the classroom", async (
   assert.equal((await relay(request("/api/session/",{method:"POST",headers:{origin:"https://elsewhere.example"}}),prod,blocked)).status,403);
 });
 
+test("only the approved independent production host enables the real connection", async () => {
+  const approved = "underwater-cultural-heritage-game.vercel.app";
+  const isolated = {VERCEL_ENV:"production",VERCEL_PROJECT_PRODUCTION_URL:approved};
+  const url = new Request(`https://${approved}/api/session/`);
+  assert.equal((await relay(url,{...isolated,VERCEL_ENV:"preview"},blocked)).status,503);
+  assert.equal((await relay(url,{...isolated,CLASSROOM_RELAY_ENABLED:"false"},blocked)).status,503);
+  assert.equal((await relay(url,{...isolated,VERCEL_PROJECT_PRODUCTION_URL:"another-project.vercel.app"},blocked)).status,503);
+  assert.equal((await relay(request("/api/session/"),isolated,blocked)).status,503);
+  const response = await relay(url,isolated,(upstream)=>{
+    assert.equal(upstream.href,"https://underwater-archive-mission.janejane87925186.chatgpt.site/api/session/");
+    return new Response("{}");
+  });
+  assert.equal(response.status,200);
+});
+
 test("photo and group authorization stays with the upstream; no public cache", async () => {
   const response = await relay(request("/api/rov-evidence/?group=A&session=3",{headers:{
     "x-group-claimant":"test-id", cookie:"teacher_session=fixture; other=ignore"

@@ -9,6 +9,9 @@ const routes = new Map([
 const privateHeaders = { "Cache-Control":"private, no-store", "X-Content-Type-Options":"nosniff" };
 const error = (status, message) => Response.json({ error:message }, { status, headers:privateHeaders });
 const bodyLimit = 1_000_000;
+// Public URLs only. No storage or teacher credentials are held by Vercel config.
+const classroomOrigin = "https://underwater-cultural-heritage-game.vercel.app";
+const classroomBackend = "https://underwater-archive-mission.janejane87925186.chatgpt.site";
 
 function httpsOrigin(value) {
   try {
@@ -38,10 +41,12 @@ export async function relay(request, env = process.env, upstreamFetch = fetch) {
   const url = new URL(request.url);
   const endpoint = /^\/api\/([a-z-]+)\/?$/.exec(url.pathname)?.[1];
   if (!endpoint || !routes.get(endpoint)?.has(request.method)) return error(404,"沒有這個服務路徑");
-  const origin = httpsOrigin(env.CLASSROOM_CANONICAL_ORIGIN);
-  const upstream = httpsOrigin(env.CLASSROOM_BACKEND_ORIGIN);
-  // The first import is deliberately UI-only. Preview branches never reach live classroom data.
-  if (env.VERCEL_ENV !== "production" || env.CLASSROOM_RELAY_ENABLED !== "true" ||
+  const productionProject = env.VERCEL_PROJECT_PRODUCTION_URL === new URL(classroomOrigin).hostname;
+  const origin = productionProject ? classroomOrigin : httpsOrigin(env.CLASSROOM_CANONICAL_ORIGIN);
+  const upstream = productionProject ? classroomBackend : httpsOrigin(env.CLASSROOM_BACKEND_ORIGIN);
+  const enabled = env.CLASSROOM_RELAY_ENABLED !== "false" && (productionProject || env.CLASSROOM_RELAY_ENABLED === "true");
+  // Neither dotted deployment URLs nor other projects are the approved classroom origin.
+  if (env.VERCEL_ENV !== "production" || !enabled ||
       !origin || !upstream || origin === upstream || url.origin !== origin) return error(503,"測試部署：尚未連接課堂資料");
   if (request.method !== "GET" && request.headers.get("origin") !== origin)
     return error(403,"只接受本站送出的操作");

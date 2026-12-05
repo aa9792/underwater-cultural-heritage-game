@@ -111,7 +111,8 @@ export default function TeacherPage() {
       body: JSON.stringify({ password }),
     });
     if (!response.ok) {
-      setError("教師密碼不正確。");
+      const details = await response.json().catch(() => null) as { error?: string } | null;
+      setError(response.status === 401 ? "教師密碼不正確。" : details?.error || "登入服務暫時無法使用，請稍後再試。");
       return;
     }
     setPassword("");
