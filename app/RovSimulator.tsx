@@ -14,7 +14,8 @@ import type { RovEvidence } from "../lib/rov3d/handoff";
 import { useEffect, useRef, useState } from "react";
 
 const R = Math.PI / 180;
-const underwaterStart = { x: 0, z: 0, depth: 17.6, yaw: 280 * R };
+const surfaceStart = { x: 0, z: 0, depth: 0, yaw: 280 * R };
+const surfaceHud = { depth: surfaceStart.depth, heading: 280, warning: "", pitch: 0, altitude: 0, hover: true, x: 0, z: 0 };
 // Positions on the 748 × 736 inset map. These indicate teaching areas, not wreck coordinates.
 const areaPins = [
   [178,484], // 1 澎湖姑婆嶼，澎湖北側
@@ -107,7 +108,7 @@ export default function RovSimulator({ onComplete, recordKey, recipient, sending
     setScan({echoes,range,heading:(Math.round(p.yaw*180/Math.PI)%360+360)%360,x:p.x,z:p.z,sequence:now});
   };
   const [light, setLight] = useState(false);
-  const [hud, setHud] = useState({ depth: underwaterStart.depth, heading: 280, warning: "", pitch: 0, altitude: 0, hover: true, x: 0, z: 0 });
+  const [hud, setHud] = useState(surfaceHud);
   const [cameraError,setCameraError]=useState("");
   const [targetText,setTargetText]=useState("");
   const [hint, setHint] = useState(0);
@@ -134,7 +135,7 @@ export default function RovSimulator({ onComplete, recordKey, recipient, sending
   const mapping = useRef<{ id: string; bindings: AxisBinding[] } | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const simulator = useRef<HTMLElement>(null);
-  const position = useRef<Position>({...underwaterStart});
+  const position = useRef<Position>({...surfaceStart});
   const aim = useRef<{ cell: string; distance: number; clue?: string } | null>(null);
   const calibrationActive = useRef(false);
   const lamp = useRef(false);
@@ -183,7 +184,8 @@ export default function RovSimulator({ onComplete, recordKey, recipient, sending
     setExplored([]);
     setCameraError("");
     setTargetText("");
-    position.current = {...underwaterStart};
+    position.current = {...surfaceStart};
+    setHud(surfaceHud);
     lamp.current = false;
     aim.current = null;
     setLight(false);
@@ -387,7 +389,7 @@ export default function RovSimulator({ onComplete, recordKey, recipient, sending
   return <section ref={simulator} className="rov-simulator" onPointerDownCapture={()=>{if(!audio.current?.running)startAudio();}} onKeyDownCapture={()=>{if(!audio.current?.running)startAudio();}}>
     <h2>船上 ROV 操控台{onComplete && area ? `｜${area.area}` : ""}</h2>
     {!area ? <>
-      <p>選擇探索區域。ROV 從水下懸停開始，可先確認方位與深度，再開始搜尋。</p>
+      <p>選擇探索區域。ROV 從海平面 0 公尺出發，請學生按住手把 LT 自行下潛。</p>
       {!onComplete && <div className="rov-zones">
         <label>場景 Seed <input type="number" value={seed} min="0" max="99999" onChange={e=>setSeed(Math.max(0,Math.min(99999,Math.trunc(Number(e.target.value)||0))))} /></label>
         <label>線索數 <select value={clueCount} onChange={e=>setClueCount(Number(e.target.value))}>{[2,3,4].map(n=><option key={n}>{n}</option>)}</select></label>
@@ -420,7 +422,7 @@ export default function RovSimulator({ onComplete, recordKey, recipient, sending
           <canvas ref={canvas} width={960} height={520} aria-label="ROV 即時水下影像" />
           <span className="rov-3d-reticle" aria-hidden="true">＋{targetText && <small>{targetText}</small>}</span>
           {cameraError && <p className="rov-warning" role="alert">{cameraError}</p>}
-          <span className="rov-camera-label">水下影像 · CAM 01</span>
+          <span className="rov-camera-label">{hud.depth < .05 ? "海平面 · 按住 LT 開始下潛" : "水下影像 · CAM 01"}</span>
           {hud.warning && <strong className="rov-warning" role="alert">{hud.warning}</strong>}
         </div>
         {mode==="sonar"&&<SonarPanel scan={scan} range={range} heading={hud.heading} x={hud.x} z={hud.z} onPing={()=>pingAction.current()} onRange={value=>{setRange(value);setScan(null);}} />}
@@ -435,7 +437,7 @@ export default function RovSimulator({ onComplete, recordKey, recipient, sending
             </div>
             <output>{String(hud.heading).padStart(3,"0")}°</output>
           </div>
-          <strong>{hud.hover ? "懸停" : "航行中"}</strong>
+          <strong>{hud.depth < .05 ? "位於海面" : hud.hover ? "懸停" : "航行中"}</strong>
           <small>探照燈 {light ? "開" : "關"} · 照片 {shots.length}／3</small>
         </aside>
       </div>
