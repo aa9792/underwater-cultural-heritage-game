@@ -6,11 +6,12 @@ import RovStudentControls from "./RovStudentControls";
 import TeamSelfie from "./TeamSelfie";
 import { artifactCaseFor } from "../lib/artifactCases";
 import { historyQuestions, shipHistories } from "../lib/shipHistories";
+import { contextLink, evidenceLimit, evidenceLink, finalEvidenceError, isClassroomLevel, levels, nextEvidence, safePledge, unsafePledge, type LearningLevel } from "../lib/learningLevels";
 import type { RovEvidence } from "../lib/rov3d/handoff";
 import { ClassroomGuide, SandBoxGuide } from "./ClassroomGuide";
 import { playSuccessChime, playVictoryFanfare, playMorseSequence } from "./audio";
 import { groupNames, groupRoundSchedules, groupTaskSequences, roundNumbers } from "../lib/groupRoutes";
-import { checkSurvey, surveyCells } from "../lib/rov3d/survey";
+import { checkSurvey, surveyCells, surveys } from "../lib/rov3d/survey";
 
 type Answers = Record<string, string>;
 const tasks = [
@@ -176,6 +177,7 @@ export default function Home() {
   const [shuffledToolCards, setShuffledToolCards] = useState([...toolMemoryCards]);
   const [syncStatus, setSyncStatus] = useState("");
   const [sessionNumber, setSessionNumber] = useState<number | null>(null);
+  const [level, setLevel] = useState<LearningLevel>("legacy");
   const sessionRef = useRef<number | null>(null);
   const [occupiedGroups, setOccupiedGroups] = useState<string[]>([]);
   const [claimedGroup, setClaimedGroup] = useState("");
@@ -335,6 +337,7 @@ export default function Home() {
         const data = JSON.parse(saved);
         setAnswers(data.answers ?? {});
         setCompleted(data.completed ?? []);
+        setLevel(isClassroomLevel(data.level) ? data.level : "legacy");
       } catch {
         localStorage.removeItem("deep-sea-learning-state-v7");
       }
@@ -354,8 +357,8 @@ export default function Home() {
 
   useEffect(() => {
     if (!loaded || sessionNumber === null) return;
-    localStorage.setItem("deep-sea-learning-state-v7", JSON.stringify({ answers, completed, sessionNumber }));
-  }, [answers, completed, sessionNumber, loaded]);
+    localStorage.setItem("deep-sea-learning-state-v7", JSON.stringify({ answers, completed, sessionNumber, level }));
+  }, [answers, completed, sessionNumber, loaded, level]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -364,7 +367,7 @@ export default function Home() {
       try {
         const response = await fetch("/api/session/", { cache: "no-store", headers: { "X-Group-Claimant": deviceClaimant() } });
         if (!response.ok) return;
-        const data = (await response.json()) as { sessionNumber?: number; occupied?: string[]; ownGroup?: string };
+        const data = (await response.json()) as { sessionNumber?: number; occupied?: string[]; ownGroup?: string; level?: string };
         const remoteSession = data.sessionNumber;
         if (!remoteSession || !activeCheck) return;
 
@@ -396,6 +399,7 @@ export default function Home() {
             { ...current, teamGroup: data.ownGroup! });
         }
         setSessionNumber(remoteSession);
+        setLevel(isClassroomLevel(data.level) ? data.level : "legacy");
       } catch { /* retain local work until the connection returns */ }
     };
     void checkSession();
@@ -631,8 +635,10 @@ export default function Home() {
       rov: {
         ok:
           rovSurvey.recorded && rovSurvey.area && rovSurvey.ship && rovSurvey.cells &&
-          answers.rovSafety === "保持距離、拍攝記錄、不碰撞遺物",
-        hint: "請選擇不擾動遺址的安全操作方式。",
+          answers.rovSafety === "保持距離、拍攝記錄、不碰撞遺物" &&
+          ((level !== "middle" && level !== "high") || answers.rovEvidenceLink === evidenceLink) &&
+          (level !== "high" || answers.rovEvidenceLimit === evidenceLimit),
+        hint: "請再檢查安全操作，以及照片能支持哪些判斷。",
       },
       morse: {
         ok:
@@ -644,11 +650,13 @@ export default function Home() {
       artifact: {
         ok:
           Boolean(artifactCase && answers[artifactCase.answerKey] === artifactCase.ship) &&
-          answers.artifactAction === "原地拍照、記錄位置並通報主管機關",
-        hint: "請用兩項以上線索交叉比對《沈船資料》，並檢查發現遺物時的正確做法。",
+          answers.artifactAction === "原地拍照、記錄位置並通報主管機關" &&
+          ((level !== "middle" && level !== "high") || answers.artifactContext === contextLink) &&
+          (level !== "high" || answers.artifactLimit === nextEvidence),
+        hint: "請對照照片與證物袋，確認保存方法，以及哪些判斷需要更多史料。",
       },
     }),
-    [answers, rovEvidence, artifactCase],
+    [answers, rovEvidence, artifactCase, level],
   );
 
   const finishTask = () => {
@@ -854,7 +862,7 @@ export default function Home() {
 
       <section className="page-shell">
         <aside className="mission-rail" aria-label="小組資料與紀錄" tabIndex={0}>
-          <p className="eyebrow">調查隊資料　{sessionNumber ? `第 ${sessionNumber} 場` : "連線中"}</p>
+          <p className="eyebrow">調查隊資料　{sessionNumber ? `第 ${sessionNumber} 場${level === "legacy" ? "" : `｜${levels[level]}`}` : "連線中"}</p>
           {artifactCase && <p className="eyebrow">{artifactCase.code}｜本組調查案件</p>}
           <label className="field">
             <span>小組色別</span>
@@ -1186,9 +1194,15 @@ export default function Home() {
               {rovEvidence && <>
               <RovEvidencePhotos evidence={rovEvidence} />
               <div id="rov-identification">
-                <p>{rovSurvey.recorded ? "船名與文物照片已確認。請依你們的調查紀錄作答。" : "先記下區域，再拍攝船身船名與探方文物各一張。系統不會代填答案。"}</p>
-                <Field label="第 1 題｜你們選擇的探索區域名稱是什麼？" value={answers.rovSurveyArea ?? ""} onChange={(v) => update("rovSurveyArea", v)} placeholder="填寫你們在區域選單看到的完整名稱" />
-                <Field label="第 2 題｜船身上的辨識字樣是什麼？" value={answers.rovShipName ?? ""} onChange={(v) => update("rovShipName", v)} placeholder="填寫照片中看到的船名或沉船遺址名稱" />
+                <p>{rovSurvey.recorded ? "船名與兩張文物照片已確認。請依你們的調查紀錄作答。" : "請關主核對一張船名照與兩張文物照。系統不會代填答案。"}</p>
+                {level === "elementary" && artifactCase ? <>
+                  <p>先找船身照片的字，再看兩張文物照上的格號。用選擇題記下你們找到的線索。</p>
+                  <Question title="第 1 題｜在哪個海域探索？"><Choice value={answers.rovSurveyArea ?? ""} options={[artifactCase.area, ...surveys.filter(item => item.area !== artifactCase.area).slice(0,2).map(item=>item.area)].sort()} onChange={v=>update("rovSurveyArea",v)} /></Question>
+                  <Question title="第 2 題｜船身上是哪個名字？"><Choice value={answers.rovShipName ?? ""} options={artifactCase.options} onChange={v=>update("rovShipName",v)} /></Question>
+                </> : <>
+                  <Field label="第 1 題｜你們選擇的探索區域名稱是什麼？" value={answers.rovSurveyArea ?? ""} onChange={(v) => update("rovSurveyArea", v)} placeholder="填寫你們在區域選單看到的完整名稱" />
+                  <Field label="第 2 題｜船身上的辨識字樣是什麼？" value={answers.rovShipName ?? ""} onChange={(v) => update("rovShipName", v)} placeholder="填寫照片中看到的船名或沉船遺址名稱" />
+                </>}
                 <Question title="第 3 題｜兩件文物分別在哪一格？">
                   <p>對照兩張文物照片：北排在上、西在左。請選兩格，不分順序，再點一次可取消。</p>
                   <figure className="rov-answer-grid">
@@ -1207,6 +1221,12 @@ export default function Home() {
               <Question title="靠近遺址時，正確的操作方式是？">
                 <Choice value={answers.rovSafety ?? ""} answer="保持距離、拍攝記錄、不碰撞遺物" options={["快速撞開泥沙找線索", "保持距離、拍攝記錄、不碰撞遺物", "用纜線勾起文物"]} onChange={(v) => update("rovSafety", v)} />
               </Question>
+              {(level === "middle" || level === "high") && <Question title="哪一種做法能把三張照片用在正確的判斷上？">
+                <Choice value={answers.rovEvidenceLink ?? ""} options={["只看文物顏色就能辨識船名", evidenceLink, "船名照可以取代兩張文物定位照"]} onChange={v=>update("rovEvidenceLink",v)} />
+              </Question>}
+              {level === "high" && <Question title="這批照片的證據界線是什麼？">
+                <Choice value={answers.rovEvidenceLimit ?? ""} options={["看見船名就能證明它為何沉沒", evidenceLimit, "照片上的格位就是現實遺址的精確座標"]} onChange={v=>update("rovEvidenceLimit",v)} />
+              </Question>}
               </>}
             </TaskLayout>
           )}
@@ -1285,7 +1305,7 @@ export default function Home() {
               <div className="evidence-card">
                 <span>{artifactCase?.code ?? "本組"}｜未知沉船證物袋</span>
                 <p>{artifactCase?.clues.join("　／　") ?? "正在確認本組題目…"}</p>
-                <p>這是本組 ROV 案件的證物袋。沙盒實作完成後，翻查老師提供的《沈船資料》，找出至少兩項吻合的線索。</p>
+                <p>{level === "elementary" ? "先對齊北箭頭，再用文物照找到兩個格子。從證物袋挑你認得的線索，和老師給的船卡比一比。" : "這是本組 ROV 案件的證物袋。沙盒實作完成後，翻查老師提供的《沈船資料》，找出至少兩項吻合的線索。"}</p>
               </div>
               <Question title="這組證物最可能來自哪艘沉船？">
                 {artifactCase && <Choice value={answers[artifactCase.answerKey] ?? ""} options={artifactCase.options} onChange={(v) => update(artifactCase.answerKey, v)} />}
@@ -1293,6 +1313,12 @@ export default function Home() {
               <Question title="發現疑似水下文物時，應採取什麼行動？">
                 <Choice value={answers.artifactAction ?? ""} options={["帶回家保存", "公開精確座標邀請大家參觀", "原地拍照、記錄位置並通報主管機關"]} onChange={(v) => update("artifactAction", v)} />
               </Question>
+              {(level === "middle" || level === "high") && <Question title="為什麼應先記錄格位與朝向，再依老師指示復原？">
+                <Choice value={answers.artifactContext ?? ""} options={["只要認出材質就不必記位置","移走文物才能保留原本的位置",contextLink]} onChange={v=>update("artifactContext",v)} />
+              </Question>}
+              {level === "high" && <Question title="外觀相似的文物可能出現在不同船上，要用什麼資料交叉驗證？">
+                <Choice value={answers.artifactLimit ?? ""} options={[nextEvidence,"只看外觀最像的一張照片","只依票數最多的猜測"]} onChange={v=>update("artifactLimit",v)} />
+              </Question>}
             </TaskLayout>
           )}
 
@@ -1364,7 +1390,7 @@ export default function Home() {
           )}
 
           {active === "final" && !finalLocked && (
-            <FinalPage completed={completed} answers={answers} update={update} downloadPage={downloadPage} navigate={navigate} sessionNumber={sessionNumber} investigation={artifactCase} rovEvidence={rovEvidence} deviceClaimant={deviceClaimant} />
+            <FinalPage completed={completed} answers={answers} update={update} downloadPage={downloadPage} navigate={navigate} sessionNumber={sessionNumber} investigation={artifactCase} rovEvidence={rovEvidence} deviceClaimant={deviceClaimant} level={level} />
           )}
         </article>
       </section>
@@ -1483,6 +1509,7 @@ function FinalPage({
   investigation,
   rovEvidence,
   deviceClaimant,
+  level,
 }: {
   completed: string[];
   answers: Answers;
@@ -1493,6 +1520,7 @@ function FinalPage({
   investigation: ReturnType<typeof artifactCaseFor>;
   rovEvidence: RovEvidence | null;
   deviceClaimant: () => string;
+  level: LearningLevel;
 }) {
   const allDone = completed.length === tasks.length;
   const [finalFeedback, setFinalFeedback] = useState("");
@@ -1502,9 +1530,9 @@ function FinalPage({
   const verdict = !allDone ? "請先完成六關。" :
     !investigation ? "案件尚未載入，請稍候。" :
     answers.finalShip !== investigation.ship ? "船名不符，請再對照本組照片和結案線索。" :
-    evidenceText.length < 10 ? "請列出三項支持判斷的證據，至少 10 字。" :
-    pledge.length < 8 ? "請寫下至少 8 字的守護承諾。" : "";
-  const reportVersion = JSON.stringify([sessionNumber, investigation?.answerKey, answers.finalShip, evidenceText, pledge]);
+    finalEvidenceError(level, answers);
+  const baseVersion = [sessionNumber, investigation?.answerKey, answers.finalShip, evidenceText, pledge];
+  const reportVersion = JSON.stringify(level === "legacy" ? baseVersion : [...baseVersion, level, answers.finalSource, answers.finalLimit, answers.finalNext]);
   const finalCorrect = !verdict && answers.finalApproved === reportVersion;
   function submitFinal() {
     setFinalFeedback(verdict);
@@ -1551,7 +1579,9 @@ function FinalPage({
         <div className="task-content">
           <div className="case-clue">
             <b>{investigation?.code ?? "本組"}｜結案線索</b>
-            <p>{investigation ? [investigation.era, investigation.area, investigation.event, ...investigation.clues].join("、") + "。" : "正在讀取本組案件…"}</p>
+            <p>{investigation ? (level === "legacy"
+              ? [investigation.era, investigation.area, investigation.event, ...investigation.clues]
+              : shipHistories[investigation.id].facts.slice(0, 4)).join("、") + "。" : "正在讀取本組案件…"}</p>
           </div>
           {rovEvidence && <RovEvidencePhotos evidence={rovEvidence} />}
           <Question title="這些線索指向哪艘沉船？">
@@ -1561,25 +1591,38 @@ function FinalPage({
               onChange={(v) => update("finalShip", v)}
             />}
           </Question>
-          <Field
-            label="列出至少三項支持判斷的證據（至少10字）"
+          {level !== "legacy" && <Question title="這三張照片能幫小組確認什麼？">
+            <Choice value={answers.finalSource ?? ""} options={[evidenceLink,"光看這三張照片就知道船難原因","只要有船名，文物在哪裡不重要"]} onChange={v=>update("finalSource",v)} />
+          </Question>}
+          {level !== "elementary" && <Field
+            label={level === "legacy" ? "列出至少三項支持判斷的證據（至少10字）" : "用船名照與文物照說明你的判斷（至少12字）"}
             value={answers.finalEvidence ?? ""}
             onChange={(v) => update("finalEvidence", v)}
             multiline
-            placeholder="寫下你們觀察到的海域、船身字樣或文物，說明它們怎麼支持判斷。"
-          />
-          <Field
+            placeholder={level === "middle" ? "船身照讓我們看到……；文物照顯示……，所以我們判斷……" : "寫出你觀察到的字樣與格位，說明它們支持什麼。"}
+          />}
+          {level === "high" && <>
+            <Question title="哪一項最能說明這批照片的限制？">
+              <Choice value={answers.finalLimit ?? ""} options={["能由照片直接得知沉沒年份", evidenceLimit, "兩個格位足以證明船難發生原因"]} onChange={v=>update("finalLimit",v)} />
+            </Question>
+            <Question title="若要確認船難的日期或原因，下一步怎麼做？">
+              <Choice value={answers.finalNext ?? ""} options={["把照片放大後直接推定", "沿用故事傳聞，不查原始資料", nextEvidence]} onChange={v=>update("finalNext",v)} />
+            </Question>
+          </>}
+          {level === "elementary" ? <Question title="選出你們的海洋守護承諾">
+            <Choice value={answers.finalPledge ?? ""} options={[unsafePledge,safePledge]} onChange={v=>update("finalPledge",v)} />
+          </Question> : <Field
             label="寫下你們的水下文化資產守護承諾（至少8字）"
             value={answers.finalPledge ?? ""}
             onChange={(v) => update("finalPledge", v)}
             multiline
             placeholder="我們承諾……（例如：發現疑似水下文化資產時原地拍照記錄並通報，絕不私自搬動破壞）"
-          />
+          />}
           {!finalCorrect && <button type="button" className="primary" onClick={submitFinal}>提交結案檢核</button>}
           <div className={`final-status ${finalCorrect ? "success" : ""}`} role="status">
             {finalCorrect
               ? "🎉 恭喜結案成功！全隊已通過考驗，正式獲頒水下文化資產榮譽守護隊證書。"
-              : finalFeedback || "填好船名、三項證據與守護承諾後，按「提交結案檢核」。"}
+              : finalFeedback || "完成船名、證據與守護承諾後，按「提交結案檢核」。"}
           </div>
 
           {/* Certificate Studio: Unlocked when finalCorrect is true */}

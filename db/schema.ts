@@ -13,5 +13,6 @@ export const groupProgress = sqliteTable("group_progress", {
 export const activitySession = sqliteTable("activity_session", {
   key: text("key").primaryKey(),
   sessionNumber: integer("session_number").notNull().default(1),
+  level: text("level").notNull().default("legacy"),
   updatedAt: text("updated_at").notNull(),
 });

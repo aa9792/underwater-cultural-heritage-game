@@ -1,0 +1,1 @@
+ALTER TABLE `activity_session` ADD `level` text DEFAULT 'legacy' NOT NULL;

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ClassroomGuide, CourseSchedule } from "../ClassroomGuide";
 import RovSimulator from "../RovSimulator";
 import CheckInWall from "./CheckInWall";
+import { classroomLevels, isClassroomLevel, levels, type LearningLevel } from "../../lib/learningLevels";
 import type { RovEvidence } from "../../lib/rov3d/handoff";
 import { artifactCaseFor } from "../../lib/artifactCases";
 import { groupNames, groupRoundSchedules, groupRoutes, groupTaskSequences } from "../../lib/groupRoutes";
@@ -34,6 +35,8 @@ export default function TeacherPage() {
   const [error, setError] = useState("");
   const [teacherView, setTeacherView] = useState<"progress" | "classroom" | "schedule" | "rov" | "check-in">("progress");
   const [sessionNumber, setSessionNumber] = useState(1);
+  const [level, setLevel] = useState<LearningLevel>("legacy");
+  const [newLevel, setNewLevel] = useState("");
   const [startingSession, setStartingSession] = useState(false);
   const [rovGroup, setRovGroup] = useState("");
   const [rovSending, setRovSending] = useState(false);
@@ -75,8 +78,9 @@ export default function TeacherPage() {
       const data = (await response.json()) as { groups?: GroupProgress[] };
       setGroups(data.groups ?? []);
       if (sessionResponse.ok) {
-        const session = (await sessionResponse.json()) as { sessionNumber?: number };
+        const session = (await sessionResponse.json()) as { sessionNumber?: number; level?: string };
         setSessionNumber(session.sessionNumber ?? 1);
+        setLevel(isClassroomLevel(session.level) ? session.level : "legacy");
       }
       setAuthenticated(true);
       setError("");
@@ -120,14 +124,16 @@ export default function TeacherPage() {
   };
 
   const startNewSession = async () => {
-    if (!window.confirm("確定要開始新場次嗎？六組的隊名、成員與過關紀錄都會清除，學生裝置將自動重新開始。")) return;
+    if (!isClassroomLevel(newLevel) || !window.confirm(`確定要開始「${levels[newLevel]}」新場次嗎？目前六組的隊名、成員與闖關進度會重置，歷史打卡照不受影響。`)) return;
     setStartingSession(true);
     setError("");
     try {
-      const response = await fetch("/api/session/", { method: "POST" });
+      const response = await fetch("/api/session/", { method: "POST", headers: { "Content-Type":"application/json" }, body: JSON.stringify({ level:newLevel }) });
       if (!response.ok) throw new Error("start failed");
       const data = (await response.json()) as { sessionNumber: number };
       setSessionNumber(data.sessionNumber);
+      setLevel(newLevel);
+      setNewLevel("");
       setGroups([]);
     } catch {
       setError("無法建立新場次，請稍後再試。");
@@ -161,12 +167,16 @@ export default function TeacherPage() {
         <div>
           <span>LIVE CLASSROOM VIEW</span>
           <h1>教師專用頁面</h1>
-          {teacherView === "progress" && <p>目前活動場次：<b>第 {sessionNumber} 場</b>　學生過關後自動同步；本頁每5秒更新一次。</p>}
+          {teacherView === "progress" && <p>目前活動場次：<b>第 {sessionNumber} 場｜{levels[level]}</b>　學生過關後自動同步。</p>}
         </div>
         <div className="teacher-controls">
           {teacherView === "progress" && <>
           <b className={loading ? "updating" : ""}>{loading ? "更新中…" : "● 即時連線"}</b>
-          <button className="new-session-button" onClick={() => void startNewSession()} disabled={startingSession}>
+          <label>新場次年段 <select value={newLevel} disabled={startingSession} onChange={event => setNewLevel(event.target.value)}>
+            <option value="">請選擇年段</option>
+            {classroomLevels.map(item => <option key={item} value={item}>{levels[item]}</option>)}
+          </select></label>
+          <button className="new-session-button" onClick={() => void startNewSession()} disabled={startingSession || !newLevel}>
             {startingSession ? "建立中…" : "＋ 開始新場次"}
           </button>
           <button onClick={() => void loadProgress()}>立即更新</button>
