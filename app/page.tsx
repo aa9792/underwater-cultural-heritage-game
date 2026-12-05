@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import CertificateStudio from "./CertificateStudio";
+import RovStudentControls from "./RovStudentControls";
 import type { RovEvidence } from "../lib/rov3d/handoff";
 import { ClassroomGuide, SandBoxGuide } from "./ClassroomGuide";
 import { playSuccessChime, playVictoryFanfare, playMorseSequence } from "./audio";
@@ -1186,6 +1187,7 @@ export default function Home() {
               <p className="rov-station-notice"><strong>請先找 ROV 關主老師報到！</strong> 在老師的電腦操作 ROV；這台平板不用接手把。老師送出照片後，此處會自動開放作答。</p>
               <div className="role-strip"><span>操作員</span><i>→</i><span>影像觀測員</span><i>→</i><span>安全紀錄員</span></div>
               <p role="status">{rovEvidence ? "已收到關主送出的三張照片，可以作答。" : evidenceError || "等待關主老師送出照片…"}</p>
+              {!rovEvidence && <RovStudentControls />}
               {rovEvidence && <>
               <RovEvidencePhotos evidence={rovEvidence} />
               <div id="rov-identification">
