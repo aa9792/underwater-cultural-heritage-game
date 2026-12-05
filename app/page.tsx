@@ -1273,11 +1273,20 @@ export default function Home() {
 
           {active === "artifact" && !activeTaskLocked && (
             <TaskLayout number={missionNumber("artifact", "06")} title="文物鑑識與保存" subtitle="文物的價值來自它與遺址的關係" image="/artifact-board.png">
+              <section className="rov-station-notice" aria-labelledby="sandbox-suction-title">
+                <h2 id="sandbox-suction-title">實體考古沙盒｜使用模擬吸泥器前，先找關主老師</h2>
+                <ol>
+                  <li><strong>先定位：</strong>對照下方兩張 ROV 文物照片，把沙盒北向對齊，請定位員指出兩格的位置。還沒輪到 ROV 的小組，改用老師提供的兩格示範照片。</li>
+                  <li><strong>只清表層：</strong>關主確認器材可用於本次介質並示範後，清理員在指定的挖掘格短時間清理鬆散表層。吸嘴不要碰到文物，不要跨隔板，不吸水、濕砂或石粒。若器材不適用，就改用軟刷和小匙。</li>
+                  <li><strong>一露出輪廓就停：</strong>關掉吸泥器，不挪動文物。請紀錄員放上比例尺和指北卡，在原位拍照或畫圖，記下格位與朝向。記錄完再依老師指示復原沙盒。</li>
+                </ol>
+              </section>
               <RovEvidencePhotos evidence={rovEvidence} />
               <SandBoxGuide />
               <div className="evidence-card">
                 <span>未知沉船證物袋</span>
                 <p>銅製品　／　砲彈　／　日式青花瓷片　／　白釉瓷盤</p>
+                <p>沙盒實作完成後，請以下方這組證物袋的線索作答；它不一定與你們的 ROV 沉船相同。</p>
               </div>
               <Question title="這組證物最可能來自哪艘沉船？">
                 <Choice value={answers.artifactShip ?? ""} answer="廣丙艦" options={["綠島一號", "博卡喇汽輪", "廣丙艦", "山藤丸號"]} onChange={(v) => update("artifactShip", v)} />
