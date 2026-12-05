@@ -46,9 +46,9 @@ export async function POST(request: Request) {
     await env.BUCKET.put(key, JSON.stringify({ evidence }));
     try {
       const result = await env.DB.prepare(`
-        UPDATE group_progress SET rov_evidence = ? WHERE group_name = ? AND claimant <> '' AND rov_evidence NOT LIKE 'rov-survey-v2/%'
+        UPDATE group_progress SET rov_evidence = ? WHERE group_name = ? AND claimant <> '' AND rov_evidence NOT LIKE ?
         AND EXISTS (SELECT 1 FROM activity_session WHERE key = 'current' AND session_number = ?)
-      `).bind(key,group,session).run();
+      `).bind(key,group,`${rovEvidencePrefix}%`,session).run();
       if (result.meta.changes) return json({ sent: true });
       await env.BUCKET.delete(key);
       return json({ error: "這組未登記、已收到證據，或場次已更新。請確認後再操作。" }, 409);

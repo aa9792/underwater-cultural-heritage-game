@@ -4,4 +4,4 @@ export type RovEvidence = {
   photos: { cell: string; png: string }[];
 };
 
-export const rovEvidencePrefix = "rov-survey-v2/";
+export const rovEvidencePrefix = "rov-survey-v3/";

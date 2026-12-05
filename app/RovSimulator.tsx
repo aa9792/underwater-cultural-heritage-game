@@ -111,8 +111,9 @@ export default function RovSimulator({ onComplete, recordKey, recipient, sending
   const surveyed=useRef(new Set<string>());
   const discover=useRef<()=>string>(()=>"");
   const discovered=useRef(0);
-  const region=regions[Math.max(0,zone)%regions.length];
-  const mapSeed=seed+region.seed-104+(zone===5?139:0);
+  const mission=surveys[zone]??surveys[0];
+  const region=regions[mission.profile];
+  const mapSeed=seed+mission.seed-104;
   const layout=wreckLayout(mapSeed);
   const trail=trailFor(mapSeed,clueCount);
   const [message, setMessage] = useState("");
@@ -344,7 +345,7 @@ export default function RovSimulator({ onComplete, recordKey, recipient, sending
         setControllerStatus(pad ? `手把已連線${profile ? "｜已校正" : ""} · 前後 ${Math.round(thrust*100)}% · 升降 ${Math.round(dive*100)}%` : "尚未讀到手把");
         report = time;
       }
-      const churn=zone===2&&gap<2.5?Math.min(1,Math.abs(thrust)+Math.max(0,dive)):0;
+      const churn=gap<2.5?Math.min(1,Math.abs(thrust)+Math.max(0,dive))*.65:0;
       sediment+=(churn-sediment)*(1-Math.exp(-dt*(churn>sediment?2:.48)));
       aim.current=world.render(p,pitch,lamp.current,fish,time,sediment);
       const actions={photo:!!pad?.buttons[0]?.pressed,light:!!pad?.buttons[1]?.pressed};
@@ -383,7 +384,7 @@ export default function RovSimulator({ onComplete, recordKey, recipient, sending
         <label><input type="checkbox" checked={fullMap} onChange={e=>setFullMap(e.target.checked)} /> 教師完整地圖</label>
       </div>}
       <div className="rov-zones">{surveys.map(({area:name},i)=><button type="button" key={name} onClick={()=>launch(i)}>區域 {i+1}｜{name}</button>)}</div>
-      <p>請記下選擇的探索區域。船名為教學模擬命名，需靠近船身自行觀察。</p>
+      <p>請記下選擇的探索區域。船身字樣是遊戲的辨識線索，不代表真實船體曾印有同樣的字樣；畫面也不是實址重建。</p>
     </> : <>
       <nav className="rov-zones" aria-label="ROV 影像模式">
         <button type="button" aria-pressed={mode==="camera"} onClick={()=>setMode("camera")}>水下影像 CAM 01</button>

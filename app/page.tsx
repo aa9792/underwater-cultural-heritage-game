@@ -1189,7 +1189,7 @@ export default function Home() {
               <div id="rov-identification">
                 <p>{rovSurvey.recorded ? "船名與文物照片已確認。請依你們的調查紀錄作答。" : "先記下區域，再拍攝船身船名與探方文物各一張。系統不會代填答案。"}</p>
                 <Field label="第 1 題｜你們選擇的探索區域名稱是什麼？" value={answers.rovSurveyArea ?? ""} onChange={(v) => update("rovSurveyArea", v)} placeholder="填寫你們在區域選單看到的完整名稱" />
-                <Field label="第 2 題｜船身上的沉船名稱是什麼？" value={answers.rovShipName ?? ""} onChange={(v) => update("rovShipName", v)} placeholder="填寫船殼上的完整船名" />
+                <Field label="第 2 題｜船身上的辨識字樣是什麼？" value={answers.rovShipName ?? ""} onChange={(v) => update("rovShipName", v)} placeholder="填寫照片中看到的船名或沉船遺址名稱" />
                 <Question title="第 3 題｜兩件文物分別在哪一格？">
                   <p>對照兩張文物照片：北排在上、西在左。請選兩格，不分順序，再點一次可取消。</p>
                   <figure className="rov-answer-grid">

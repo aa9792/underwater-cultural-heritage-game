@@ -12,6 +12,7 @@ const { generateScene } = await import("../lib/rov3d/sceneGenerator.ts");
 const { floorDepth } = await import("../lib/rov3d/terrainGenerator.ts");
 const { wreckLayout } = await import("../lib/rov3d/exploration.ts");
 const { regions } = await import("../lib/rov3d/regions.ts");
+const { surveys } = await import("../lib/rov3d/survey.ts");
 const { scanSonar } = await import("../lib/rov3d/sonar.ts");
 const { createSchool } = await import("../lib/rov3d/fishSchool.ts");
 hook.deregister();
@@ -34,8 +35,8 @@ test("covers the 200 m survey area with a continuous slope and six-cell stern gr
 });
 
 test("both evidence cells are reachable by a camera ray from outside the wreck", () => {
-  for(const [zone,region] of regions.entries()) {
-    const {scene, cells,ground}=generateScene(region.seed, [1, 4], ["線索一", "線索二"],4,region);
+  for(const [zone,mission] of surveys.entries()) {
+    const {scene, cells,ground}=generateScene(mission.seed, mission.evidence, mission.clues,4,regions[mission.profile]);
     assert.ok(ground.geometry.parameters.width>=200);
     scene.updateMatrixWorld(true);
     for(const cell of cells.filter(cell=>cell.clue)) {
@@ -51,7 +52,7 @@ test("both evidence cells are reachable by a camera ray from outside the wreck",
 });
 
 test("weathered lettering is reachable from outside the hull on its painted side", () => {
-  const sites=[...regions.map(region=>[region.seed,region]),[regions[0].seed+139,regions[0]]];
+  const sites=surveys.map(mission=>[mission.seed,regions[mission.profile]]);
   const placements=new Set();
   for (const [i,[seed,region]] of sites.entries()) {
     const {scene,nameSurface,nameSide,layout,colliders}=generateScene(seed,[1,4],["線索一","線索二"],4,region);
