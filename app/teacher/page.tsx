@@ -189,6 +189,7 @@ export default function TeacherPage() {
       <nav className="teacher-controls teacher-view-nav" aria-label="教師頁面分頁">
         <button type="button" aria-pressed={teacherView === "progress"} onClick={() => setTeacherView("progress")}>即時總覽</button>
         <button type="button" aria-pressed={teacherView === "classroom"} onClick={() => setTeacherView("classroom")}>課堂學習</button>
+        <a className="secondary inline-link" href="https://ocean-classroom-wall.janejane87925186.chatgpt.site/#teacher" target="_blank" rel="noreferrer">課堂任務牆｜備課與派發</a>
         <button type="button" aria-pressed={teacherView === "schedule"} onClick={() => setTeacherView("schedule")}>課程流程</button>
         <button type="button" aria-pressed={teacherView === "check-in"} onClick={() => setTeacherView("check-in")}>打卡牆</button>
         <button type="button" aria-pressed={teacherView === "preview"} onClick={() => setTeacherView("preview")}>學生畫面預覽</button>
