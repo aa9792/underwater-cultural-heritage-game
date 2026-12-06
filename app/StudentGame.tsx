@@ -532,6 +532,52 @@ export default function StudentGame({ preview }: { preview?: StudentPreview }) {
   const artifactCase = useMemo(() => artifactCaseFor(sessionNumber, selectedGroup, caseZone), [sessionNumber, selectedGroup, caseZone]);
   const shipHistory = artifactCase ? shipHistories[artifactCase.id] : null;
   const [evidenceError,setEvidenceError]=useState("");
+  const [sandboxReceipt, setSandboxReceipt] = useState("");
+  const [sandboxStatus, setSandboxStatus] = useState("");
+  const [sandboxUploading, setSandboxUploading] = useState(false);
+  const sandboxSaved = sandboxReceipt === evidenceScope;
+  const sandboxUrl = `/api/rov-evidence/?${new URLSearchParams({ group: selectedGroup, session: String(sessionNumber), sandbox: "1" })}`;
+
+  useEffect(() => {
+    if (preview || !rovEvidence || !selectedGroup || !sessionNumber) return;
+    const controller = new AbortController();
+    fetch(sandboxUrl, { cache: "no-store", signal: controller.signal, headers: { "X-Group-Claimant": deviceClaimant() } })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => { if (!controller.signal.aborted && data?.saved) setSandboxReceipt(evidenceScope); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [preview, rovEvidence, selectedGroup, sessionNumber, sandboxUrl, evidenceScope]);
+
+  async function uploadSandbox(file: File) {
+    if (preview || sandboxUploading || !rovEvidence || !selectedGroup || !sessionNumber) return;
+    setSandboxUploading(true);
+    setSandboxStatus("正在處理並上傳照片…");
+    const url = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const scale = Math.min(1, 1000 / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("此裝置無法處理照片。");
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const photo = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", 0.76));
+      if (!photo || photo.size > 500_000) throw new Error("照片太大，請換一張再試。");
+      const response = await fetch(sandboxUrl, { method: "PUT", headers: { "Content-Type": "image/jpeg", "X-Group-Claimant": deviceClaimant() }, body: photo });
+      const data = await response.json();
+      if (!response.ok || !data.saved) throw new Error(data.error || "上傳未完成，請重試。");
+      setSandboxReceipt(evidenceScope);
+      setSandboxStatus("");
+    } catch (error) {
+      setSandboxStatus(error instanceof Error ? error.message : "上傳失敗，請重試或改選 JPG 照片。");
+    } finally {
+      URL.revokeObjectURL(url);
+      setSandboxUploading(false);
+    }
+  }
 
   useEffect(() => {
     if (preview || !selectedGroup || sessionNumber === null || rovEvidence) return;
@@ -571,14 +617,15 @@ export default function StudentGame({ preview }: { preview?: StudentPreview }) {
 
   const selectedSequence = groupTaskSequences[selectedGroup] ?? [];
   const currentRouteTask = selectedSequence.find((taskId) => !completed.includes(taskId)) ?? "";
+  const parallelTasks = currentRouteTask === "rov" ? selectedSequence.filter(taskId => taskId !== "rov" && taskId !== "artifact" && !completed.includes(taskId)) : [];
   const isTaskUnlocked = (taskId: string) =>
     Boolean(preview) || (Boolean(selectedGroup) && (taskId !== "artifact" || completed.includes("rov")) &&
-    (completed.includes(taskId) || taskId === currentRouteTask));
+    (completed.includes(taskId) || taskId === currentRouteTask || parallelTasks.includes(taskId)));
   const activeTaskLocked = Boolean(currentTask && !isTaskUnlocked(currentTask.id));
   const finalLocked = active === "final" && completed.length < tasks.length;
   const selectedRound = (groupRoundSchedules[selectedGroup]?.indexOf(currentRouteTask) ?? -1) + 1;
   const currentStation = currentRouteTask;
-  const rovAllowed = Boolean(preview) || currentStation === "rov";
+  const rovAllowed = Boolean(preview) || currentStation === "rov" || completed.includes("rov");
   const rovSelectedCells = (answers.rovSurveyCells ?? "").split("|").filter(Boolean);
   const rovSurvey = checkSurvey(rovEvidence?.zone ?? "", answers.rovSurveyArea ?? "", answers.rovShipName ?? "", rovSelectedCells, rovEvidence?.artifactCells ?? []);
   const orderedTabs = useMemo(() => {
@@ -603,18 +650,12 @@ export default function StudentGame({ preview }: { preview?: StudentPreview }) {
   const nextStep = useMemo(() => {
     if (!currentTask || !selectedGroup) return null;
     const sequence = groupTaskSequences[selectedGroup] ?? [];
-    const position = sequence.indexOf(currentTask.id);
-    if (position === -1) {
-      const target = sequence[0];
-      return target ? { target, label: `前往${selectedGroup}第一關` } : null;
-    }
-    if (position === sequence.length - 1) {
-      return { target: "final", label: "六關完成，前往最終檔案" };
-    }
-    const target = sequence[position + 1];
+    const target = sequence.find(task => task !== currentTask.id && !completed.includes(task));
+    if (!target) return { target: "final", label: "六關完成，前往最終檔案" };
+    if (target === "rov" && parallelTasks.includes(currentTask.id)) return { target, label: "返回 ROV 查看照片與沙盒任務" };
     const targetName = tasks.find((task) => task.id === target)?.label ?? "下一關";
     return { target, label: `前往下一關：${targetName}` };
-  }, [currentTask, selectedGroup]);
+  }, [currentTask, selectedGroup, completed, parallelTasks]);
 
   const validation = useMemo<Record<string, { ok: boolean; hint: string }>>(
     () => ({
@@ -688,6 +729,10 @@ export default function StudentGame({ preview }: { preview?: StudentPreview }) {
       }
       if (!rovSurvey.cells) {
         setMessage("第 3 題格位不符。請對照兩張文物照片，選出兩件文物的位置。");
+        return;
+      }
+      if (!preview && !completed.includes("rov") && !sandboxSaved) {
+        setMessage("請先完成第 4 題沙盒取物，並等照片顯示「已上傳」。");
         return;
       }
       if (answers.rovSafety !== "保持距離、拍攝記錄、不碰撞遺物") {
@@ -1197,7 +1242,12 @@ export default function StudentGame({ preview }: { preview?: StudentPreview }) {
 
           {active === "rov" && !activeTaskLocked && (rovAllowed || completed.includes("rov")) && (
             <TaskLayout number={missionNumber("rov", "04")} title="ROV海底定位" subtitle="操控 ROV 探索海域並記錄探方">
-              <p className="rov-station-notice"><strong>請先找 ROV 關主老師報到！</strong> 在老師的電腦操作 ROV；這台平板不用接手把。老師送出照片後，此處會自動開放作答。</p>
+              <p className="rov-station-notice"><strong>請到 ROV 關主處依序排隊。</strong> 輪到本組時，再用老師的電腦操作 ROV。老師送出照片後，請把操作台讓給下一組，回平板作答或到沙盒區請老師指導取物。</p>
+              {parallelTasks.length > 0 && <div className="rov-station-notice">
+                <strong>等操作台或沙盒空出時，可以先做：</strong>
+                {parallelTasks.map(id => <button type="button" className="secondary" key={id} onClick={() => navigate(id)}>{stationNames[id]}</button>)}
+                <p>做完再回到 ROV；文物鑑識仍須在 ROV 通關後進行。</p>
+              </div>}
               <div className="role-strip"><span>操作員</span><i>→</i><span>影像觀測員</span><i>→</i><span>安全紀錄員</span></div>
               <p role="status">{rovEvidence ? "已收到關主送出的三張照片，可以作答。" : evidenceError || "等待關主老師送出照片…"}</p>
               {!rovEvidence && <RovStudentControls />}
@@ -1228,6 +1278,19 @@ export default function StudentGame({ preview }: { preview?: StudentPreview }) {
                   </figure>
                 </Question>
               </div>
+              <Question title="第 4 題｜到實體沙盒取物，拍照上傳">
+                <ol>
+                  <li>找沙盒關主老師，把沙盒的 N 對齊照片的北向，指出你們在 ROV 找到的兩個探方格號。</li>
+                  <li>請老師確認器材與介質並示範。依格號用模擬吸泥器輕清鬆散表層；吸嘴不碰文物，不吸水、濕砂或石粒。文物露出就停，先在原位記錄，再由老師指導取出模型。器材不適用時改用軟刷和小匙。</li>
+                  <li>把兩件模型與各自格號標籤拍進同一張照片。只拍文物和標籤，不拍人臉或姓名。</li>
+                </ol>
+                <label>拍照或選擇沙盒文物照片{" "}<input type="file" accept="image/*" disabled={Boolean(preview) || sandboxUploading} onChange={event => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (file) void uploadSandbox(file);
+                }} /></label>
+                <p role="status">{sandboxStatus || (sandboxSaved ? "已上傳：本組沙盒文物照片已保存。" : preview ? "教師預覽不會上傳照片。" : "尚未上傳。")}</p>
+              </Question>
               <Question title="靠近遺址時，正確的操作方式是？">
                 <Choice value={answers.rovSafety ?? ""} answer="保持距離、拍攝記錄、不碰撞遺物" options={["快速撞開泥沙找線索", "保持距離、拍攝記錄、不碰撞遺物", "用纜線勾起文物"]} onChange={(v) => update("rovSafety", v)} />
               </Question>
@@ -1302,14 +1365,7 @@ export default function StudentGame({ preview }: { preview?: StudentPreview }) {
 
           {active === "artifact" && !activeTaskLocked && (
             <TaskLayout number={missionNumber("artifact", "06")} title="文物鑑識與保存" subtitle="文物的價值來自它與遺址的關係" image="/artifact-board.png">
-              <section className="rov-station-notice" aria-labelledby="sandbox-suction-title">
-                <h2 id="sandbox-suction-title">實體考古沙盒｜使用模擬吸泥器前，先找關主老師</h2>
-                <ol>
-                  <li><strong>先定位：</strong>完成 ROV 後，對照下方兩張文物照片，把沙盒北向對齊，請定位員指出兩格的位置。照片若未顯示，請找關主協助確認。</li>
-                  <li><strong>只清表層：</strong>關主確認器材可用於本次介質並示範後，清理員在指定的挖掘格短時間清理鬆散表層。吸嘴不要碰到文物，不要跨隔板，不吸水、濕砂或石粒。若器材不適用，就改用軟刷和小匙。</li>
-                  <li><strong>一露出輪廓就停：</strong>關掉吸泥器，不挪動文物。請紀錄員放上比例尺和指北卡，在原位拍照或畫圖，記下格位與朝向。記錄完再依老師指示復原沙盒。</li>
-                </ol>
-              </section>
+              <p className="rov-station-notice">沙盒取物已移到 ROV 關卡。請運用上一關的格位與取物紀錄做鑑識，不必再排一次沙盒。</p>
               <RovEvidencePhotos evidence={rovEvidence} demo={Boolean(preview)} />
               <SandBoxGuide />
               <div className="evidence-card">

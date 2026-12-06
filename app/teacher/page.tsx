@@ -216,6 +216,10 @@ export default function TeacherPage() {
             </select>
           </label>
           <small>先選小組，再拍一張船名和兩格不同的文物。</small>
+          <small>請依現場排隊順序操作。送出照片後，請本組到沙盒區或回平板作答，讓下一組接手。</small>
+          {rovGroup && groups.some(group => group.group === rovGroup && group.rovEvidenceSent) && <p>
+            <a href={`/api/rov-evidence/?${new URLSearchParams({ group: rovGroup, session: String(sessionNumber), sandbox: "1" })}`} target="_blank" rel="noreferrer">查看本組沙盒照片（上傳後可看）</a>
+          </p>}
         </div>
         <RovSimulator key={`${sessionNumber}:${rovGroup}`} recipient={rovGroup} sending={rovSending} deliveryStatus={rovFeedback}
           assignedZone={artifactCaseFor(sessionNumber,rovGroup)?.zone}

@@ -38,6 +38,7 @@ test("Vercel relay and actual classroom routes enforce login and group boundarie
           files.set(key,row); return row;
         },
         get:async key=>files.get(key)??null,
+        head:async key=>files.get(key)??null,
         list:async({prefix})=>({objects:[...files.values()].filter(item=>item.key.startsWith(prefix))}),
         delete:async key=>files.delete(key),
       },
@@ -85,6 +86,14 @@ test("Vercel relay and actual classroom routes enforce login and group boundarie
     const evidencePath="/api/rov-evidence/?group="+encodeURIComponent("藍組")+"&session=1";
     assert.equal((await call(evidencePath,{headers:{"x-group-claimant":other}})).status,404);
     assert.deepEqual((await (await call(evidencePath,{headers:{"x-group-claimant":student}})).json()).evidence,evidence);
+    const sandboxPath=evidencePath+"&sandbox=1";
+    const sandboxUpload=(claimant, path=sandboxPath)=>call(path,{method:"PUT",headers:{"content-type":"image/jpeg","x-group-claimant":claimant},body:Uint8Array.of(255,216,255,1,255,217)});
+    assert.equal((await sandboxUpload(other)).status,403);
+    assert.equal((await sandboxUpload(student,sandboxPath.replace("session=1","session=2"))).status,403);
+    assert.equal((await sandboxUpload(student)).status,200);
+    assert.deepEqual(await (await call(sandboxPath,{headers:{"x-group-claimant":student}})).json(),{saved:true});
+    assert.equal((await call(sandboxPath,{headers:{"x-group-claimant":other}})).status,404);
+    assert.equal((await call(sandboxPath,{headers:{cookie}})).headers.get("content-type"),"image/jpeg");
     const photoPath="/api/check-in/?session=1&group=1";
     assert.equal((await call(photoPath,{method:"POST",headers:{
       "content-type":"image/jpeg","x-group-claimant":student,"x-check-in-pledge":encodeURIComponent("我們會原地記錄並通報"),

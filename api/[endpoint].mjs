@@ -1,7 +1,7 @@
 const routes = new Map([
   ["session", new Set(["GET","POST"])],
   ["progress", new Set(["GET","POST"])],
-  ["rov-evidence", new Set(["GET","POST"])],
+  ["rov-evidence", new Set(["GET","POST","PUT"])],
   ["check-in", new Set(["GET","POST","DELETE"])],
   ["teacher-login", new Set(["POST"])],
   ["teacher-logout", new Set(["POST"])],
